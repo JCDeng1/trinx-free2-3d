@@ -1,8 +1,12 @@
 # Trinx Free 2.0 立體拆解圖
 
+> 🌐 **直接線上體驗（Live Demo）**：[https://jcdeng1.github.io/trinx-free2-3d/](https://jcdeng1.github.io/trinx-free2-3d/)
+
 一個純前端網頁：用 3D 模型拆解我的 Trinx Free 2.0，內容包括零件說明、實拍照片、**3×8 傳動模擬**、**調校精靈與半內走線 X 光透視**、**齒比與車速計算機**、故障診斷、工具與扭力、保養紀錄（含 JSON 匯出備份）、零件清單、換牙盤計畫、修車模式與離線 PWA 支援。
 
 ## 怎麼打開
+
+- **最快方式（線上直接開）**：直接開啟上方的 GitHub Pages 網址 [https://jcdeng1.github.io/trinx-free2-3d/](https://jcdeng1.github.io/trinx-free2-3d/) 即可使用（若要本機開發或離線存檔測試，可使用下方本機啟動方式）。
 
 這個網頁會讀取同一個資料夾裡的模型與照片，所以**不能直接雙擊 index.html**（瀏覽器會擋）。
 
