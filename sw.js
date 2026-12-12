@@ -1,4 +1,4 @@
-const CACHE = 'trinx-free2-v2';
+const CACHE = 'trinx-free2-v3';
 const PRECACHE = [
   './',
   './index.html',
