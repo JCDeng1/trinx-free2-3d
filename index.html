@@ -1,0 +1,1381 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f3f3f1">
+<title>Trinx Free 2.0 立體拆解圖</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="claude:search" content="一台 700C 平把公路車（Trinx Free 2.0）的互動 3D 拆解模型。可以旋轉、縮放、拖拉滑桿把整台車爆炸拆開，或照修車順序一步步拆卸，點任何零件看它的功能、檢查方式、常見問題與工具。像腳踏車維修手冊裡的零件分解圖。也包含擋泥板、腳架等配件，以及故障診斷、工具與扭力速查、保養紀錄和零件清單。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* VOICE: 車行師傅的維修手冊，清楚、實用、不囉嗦
+   IDEA: 零件分解圖（exploded view），像說明書裡的爆炸圖
+   PICTURE: 可旋轉的 3D 車，佔滿主畫面
+   COLOUR and TYPE: 工作台白／夜間深灰，選取用安全橘；Noto Sans TC
+   LAYOUT: 左 3D 舞台＋下方控制，右側零件說明；手機改上下堆疊 */
+:root{color-scheme:light dark;--bg:light-dark(#f3f3f1,#121416);--panel:light-dark(#ffffff,#1b1e21);--ink:light-dark(#17191c,#eceef0);--mute:light-dark(#5d6268,#9aa1a8);--line:light-dark(#dcdde0,#2c3035);--acc:#ff4f00;--accsoft:light-dark(#fff0e8,#3a1f12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:18px max(3vw,16px) 10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+header .tbtn{margin-left:auto}
+h1{margin:0;font-size:clamp(24px,3.2vw,34px);line-height:1.1;font-weight:700;text-wrap:balance}
+.sub{color:var(--mute);font-size:14px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:0 max(3vw,16px) 24px;max-width:1600px}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header>
+  <h1>Trinx Free 2.0 立體拆解圖</h1>
+  <span class="sub">拖拉旋轉、滾輪或雙指縮放、點零件看實拍照片和怎麼修</span>
+  <button class="tbtn" id="themeBtn" type="button" aria-label="切換主題">系統主題</button>
+</header>
+<style>
+.tabs{display:flex;gap:6px;padding:0 max(3vw,16px) 12px;overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:15px;white-space:nowrap}
+.tabs button[aria-current=page]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<nav class="tabs" id="tabs" aria-label="功能">
+<button type="button" data-v="model" aria-current="page">3D 拆解</button>
+<button type="button" data-v="diag">故障診斷</button>
+<button type="button" data-v="gears">齒比計算</button>
+<button type="button" data-v="tools">工具與扭力</button>
+<button type="button" data-v="log">保養紀錄</button>
+<button type="button" data-v="parts">我的零件</button>
+</nav>
+<div class="wrap" id="vModel">
+<section class="left">
+<style>
+.stage{position:relative;height:min(66vh,680px);min-height:380px;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,light-dark(#ffffff,#1d2125),var(--bg) 75%);border:1px solid var(--line)}
+@media(max-width:600px){.stage{height:50vh;min-height:300px}}
+.stage.full{position:fixed;inset:0;height:auto;min-height:0;z-index:40;border-radius:0;border:0}
+.toInfo{display:none;margin-left:8px;border:0;background:var(--acc);color:#fff;border-radius:6px;min-height:32px;padding:0 10px;font-size:13px}
+@media(max-width:900px){.toInfo{display:inline-block}.badge{top:auto;bottom:12px;padding:4px 4px 4px 10px}}
+.back3d{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:30;min-height:48px;padding:0 16px;border-radius:99px;border:0;background:var(--ink);color:var(--bg);font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+@media(min-width:901px){.back3d{display:none!important}}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px;text-align:center;padding:20px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:4px 9px;border-radius:6px;white-space:nowrap;transform:translate(12px,-130%);opacity:0;transition:opacity .12s}
+.badge{position:absolute;left:12px;top:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px;display:none}
+.badge b{color:var(--acc)}
+.tools{position:absolute;right:10px;top:10px;display:flex;gap:6px}
+.tbtn{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:14px}
+.ctrl{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:12px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:none;min-height:44px;padding:0 16px;font-size:15px;flex:1 1 auto;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.row label{font-size:14px;color:var(--mute);white-space:nowrap}
+input[type=range]{flex:1 1 200px;accent-color:var(--acc);height:44px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:none;font-size:15px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:500}
+.stepbox{border-left:3px solid var(--acc);padding:2px 0 2px 12px}
+.stepbox h3{margin:0;font-size:17px}.stepbox p{margin:2px 0 0;color:var(--mute);font-size:15px}
+.sw{display:flex;gap:8px;flex-wrap:wrap}
+.sw button{width:32px;height:32px;border-radius:50%;border:2px solid var(--line);padding:0}
+.sw button[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+.sth{margin:14px 0 4px;font-size:15px}.steps{margin:0;padding-left:1.5em;display:grid;gap:6px;font-size:15px;color:var(--mute)}.steps li::marker{color:var(--acc);font-weight:700}
+#asmChips button{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:none;font-size:15px}#asmChips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rstats{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:14px}
+.rstats b{color:var(--acc)}
+.rwarn{padding:9px 12px;border-radius:10px;background:var(--accsoft);border:1px solid var(--acc);font-size:14px}
+.gbtns{display:flex;flex-wrap:wrap;gap:6px}
+.gbtns button{min-height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:none;font-size:14px}
+.gbtns button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:500}
+</style>
+<div class="stage" id="stage">
+  <div class="load" id="load">正在載入 3D 模型…</div>
+  <div class="badge" id="badge">已選：<b id="badgeName"></b><button class="toInfo" type="button" id="toInfo">看說明 ↓</button></div>
+  <div class="tools">
+    <button class="tbtn" id="fullBtn" type="button">全螢幕</button>
+    <button class="tbtn" id="resetView" type="button">重設視角</button>
+  </div>
+  <div class="tip" id="tip"></div>
+</div>
+<div class="ctrl">
+  <div class="row">
+    <div class="seg" role="group" aria-label="模式">
+      <button type="button" id="mExplode" aria-pressed="true">爆炸圖</button>
+      <button type="button" id="mStep" aria-pressed="false">拆卸步驟</button>
+      <button type="button" id="mInner" aria-pressed="false">內部構造</button>
+      <button type="button" id="mRide" aria-pressed="false">傳動模擬</button>
+    </div>
+    <span class="sub" id="modeHint">一次看全部零件散開的樣子</span>
+  </div>
+  <div id="explodeUI" class="row">
+    <label for="ex">拆解程度</label>
+    <input type="range" id="ex" min="0" max="100" value="0">
+    <button class="btn" type="button" id="btnAsm">組回</button>
+    <button class="btn pri" type="button" id="btnExp">拆開</button>
+  </div>
+  <div id="stepUI" hidden>
+    <div class="row">
+      <button class="btn" type="button" id="prev" aria-label="上一步">← 上一步</button>
+      <input type="range" id="st" min="0" max="13" value="0" aria-label="步驟">
+      <button class="btn pri" type="button" id="next" aria-label="下一步">下一步 →</button>
+    </div>
+    <div class="stepbox" style="margin-top:10px"><h3 id="stT"></h3><p id="stD"></p></div>
+    <button class="btn" type="button" id="stepFix" style="margin-top:10px">用修車模式看全部步驟</button>
+  </div>
+  <div id="innerUI" hidden>
+    <div class="pl" id="asmChips" role="group" aria-label="選擇部位"></div>
+    <div class="row" style="margin-top:10px"><label for="ix">拆解程度</label><input type="range" id="ix" min="0" max="100" value="0"><button class="btn" type="button" id="ixAsm">組回</button><button class="btn pri" type="button" id="ixExp">拆開</button></div>
+    <h3 class="sth">保養拆解順序</h3><ol class="steps" id="asmSteps"></ol>
+    <button class="btn" type="button" id="innerFix" style="margin-top:10px">用修車模式一步步做</button>
+  </div>
+  <div id="rideUI" hidden>
+    <div class="row">
+      <label>前盤（左變把）</label>
+      <div class="gbtns" id="fGear" role="group" aria-label="前盤檔位"></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label>後飛輪（右變把）</label>
+      <div class="gbtns" id="rGear" role="group" aria-label="後飛輪檔位"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn pri" type="button" id="ridePlay">暫停踩踏</button>
+      <label for="rideRpm">踏頻 <b id="rideRpmVal">75</b> RPM</label>
+      <input type="range" id="rideRpm" min="0" max="110" value="75">
+      <button class="btn" type="button" id="rideBrake" aria-pressed="false">拉煞車</button>
+      <button class="btn" type="button" id="rideCam">傳動特寫</button>
+    </div>
+    <div class="rstats" id="rideStats" style="margin-top:10px"></div>
+    <div class="rwarn" id="crossWarn" hidden style="margin-top:8px"></div>
+  </div>
+  <div class="row">
+    <label>車架顏色</label>
+    <div class="sw" id="sw"></div>
+  </div>
+</div>
+</section>
+
+<aside>
+<style>
+aside{display:grid;gap:12px;align-content:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card h2{margin:0;font-size:22px;line-height:1.2}
+.en{color:var(--mute);font-size:14px}
+.chip{display:inline-block;font-size:13px;padding:2px 9px;border-radius:99px;background:var(--accsoft);color:var(--acc);margin-left:6px;vertical-align:2px}
+.card h4{margin:14px 0 2px;font-size:14px;color:var(--mute);font-weight:500}
+.card p{margin:0;font-size:15.5px}
+.ph{margin:12px 0 0}.ph img{display:block;width:100%;max-height:240px;object-fit:cover;border-radius:10px;background:var(--line)}.ph figcaption{font-size:13px;color:var(--mute);margin-top:4px}.note a{color:inherit}
+.tq{margin-top:12px;padding:8px 10px;border-radius:8px;background:var(--accsoft);font-size:14px}
+.acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.spec{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:15px;margin:10px 0 0}
+.spec dt{color:var(--mute)}.spec dd{margin:0}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.list h3{margin:14px 0 6px;font-size:14px;color:var(--mute);font-weight:500}
+.list h3:first-child{margin-top:0}
+.pl{display:flex;flex-wrap:wrap;gap:6px}
+.pl button{min-height:36px;padding:0 11px;border-radius:8px;border:1px solid var(--line);background:none;font-size:14px}
+.pl button[aria-current=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.syms{display:grid;gap:8px;margin-top:14px}
+.syms button{text-align:left;min-height:52px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:none;font-size:16px;line-height:1.35}
+.syms button:hover{border-color:var(--acc)}
+.lnk{border:0;background:none;padding:0;min-height:36px;color:var(--acc);font-size:15px}
+.prog{font-size:13px;color:var(--acc);font-weight:700;margin-top:10px}
+.chk{margin:8px 0 0;padding-left:1.3em;color:var(--mute)}
+#diag h2{margin-top:2px}
+</style>
+<div class="card" id="diag" hidden></div>
+<div class="card" id="info"></div>
+<div class="card list" id="list"></div>
+</aside>
+</div>
+<section id="vGears" class="view" hidden>
+<style>
+.gctrl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.gctrl label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.gctrl select{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 10px}
+.gscroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+table.gmat{width:100%;border-collapse:collapse;min-width:660px;font-size:14px}
+.gmat th,.gmat td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:8px 6px;text-align:center}
+.gmat th{background:light-dark(#f7f7f6,#202327);font-weight:600;font-size:13px;color:var(--mute)}
+.gmat th.rowh{text-align:left;padding:8px 12px;white-space:nowrap;color:var(--ink)}
+.gmat td:last-child,.gmat th:last-child{border-right:0}
+.gmat tr:last-child td,.gmat tr:last-child th{border-bottom:0}
+.gcell{display:grid;gap:2px;width:100%;padding:6px 4px;border:1px solid transparent;border-radius:8px;background:none;text-align:center;cursor:pointer}
+.gcell:hover{border-color:var(--acc);background:var(--accsoft)}
+.gcell b{font-size:15px;color:var(--ink)}.gcell span{font-size:12px;color:var(--mute)}
+.gcell.sweet{background:light-dark(#e9f6ee,#162f21)}
+.gcell.cross{border-color:light-dark(#f0b48a,#8a4822);background:var(--accsoft)}
+.gcell.cross b{color:var(--acc)}
+.gleg{display:flex;flex-wrap:wrap;gap:10px 18px;font-size:13px;color:var(--mute);margin:10px 0 14px}
+.gleg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.compat{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:10px}
+.compat .cbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.compat .cbox b{display:block;font-size:15px;margin-bottom:4px}
+.compat .ok{color:light-dark(#1e6b3a,#8fd6a8);font-weight:700}
+.compat .warn{color:var(--acc);font-weight:700}
+</style>
+<h2 class="vh">3×8 齒比與車速計算機</h2>
+<p class="sub">對照你車上的 48-38-28T 大盤與 CS-HG200-8（12–32T）飛輪。點表格裡任何一格，直接跳到「3D 傳動模擬」看該檔位。</p>
+<div class="gctrl">
+  <label>牙盤齒數<select id="gCrank"><option value="48,38,28">原廠 / FC-M311 / FC-TY501（48-38-28T）</option><option value="42,34,24">爬坡取向（42-34-24T）</option></select></label>
+  <label>輪胎尺寸<select id="gTire"><option value="2155">700x32C 原廠（周長 2155 mm）</option><option value="2170">700x35C 升級（周長 2170 mm）</option><option value="2136">700x28C 偏細（周長 2136 mm）</option></select></label>
+  <label style="flex:1 1 220px">預設踏頻：<b id="gRpmVal" style="color:var(--acc);display:inline">80</b> RPM<input type="range" id="gRpm" min="50" max="110" value="80"></label>
+</div>
+<div class="gscroll"><table class="gmat" id="gearMatrix"></table></div>
+<div class="gleg">
+  <span><i style="background:light-dark(#e9f6ee,#162f21);border:1px solid var(--line)"></i>平路舒適巡航（約 18–28 km/h）</span>
+  <span><i style="background:var(--accsoft);border:1px solid var(--acc)"></i>交叉鏈條（不建議長期使用，容易磨損或蹭前變）</span>
+</div>
+<div class="compat" id="gearCompat"></div>
+</section>
+
+<section id="vTools" class="view" hidden>
+<style>
+.view{padding:4px max(3vw,16px) 40px;max-width:1200px}
+.vh{font-size:clamp(22px,2.6vw,28px);margin:18px 0 4px;line-height:1.15}
+.view>.sub{margin:0 0 14px}
+.tgrp h3{font-size:16px;margin:18px 0 8px}
+.tlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:8px}
+.tool{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 10px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
+.tool input{width:26px;height:26px;margin:2px 0 0;accent-color:var(--acc)}
+.tool b{font-size:16px}.tool .sz{color:var(--acc);font-size:14px;white-space:nowrap}.tool .use{grid-column:2;color:var(--mute);font-size:14px}
+.tool.have{opacity:.72}.tool .own{color:light-dark(#1e6b3a,#8fd6a8);font-size:13px}
+.shop{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:12px;padding:14px 16px}
+.shop h3{margin:0 0 6px;font-size:16px}.shop p{margin:0 0 10px}
+table.tqt{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:15px}
+.tqt th,.tqt td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.tqt th{font-size:13px;color:var(--mute);font-weight:500;background:light-dark(#f7f7f6,#202327)}
+.tqt td.nm{text-align:right;white-space:nowrap;font-weight:700;color:var(--acc)}
+.tqt td.tl{white-space:nowrap}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:8px 12px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mute);font-weight:400;font-size:13px}.stack td:empty{display:none}}
+</style>
+<h2 class="vh">修這台車要用的工具</h2>
+<p class="sub">打勾你已經有的工具，沒有的會自動整理成下面的購物清單。<span id="toolNote"></span></p>
+<div id="toolsBox"></div>
+<div class="shop"><h3>還沒有的工具（購物清單）</h3><p id="shopList"></p><button class="btn" type="button" id="copyShop">複製清單</button> <span class="sub" id="copyMsg"></span></div>
+<h2 class="vh">鎖緊扭力速查</h2>
+<p class="sub">常見參考值，單位 N·m。零件上有印數字的話，以印的為準。</p>
+<div class="shop" style="margin:0 0 14px"><h3>沒有扭力扳手：用手感換算</h3>
+<p>扭力＝你用的力 × 把手長度。<b>把手 10 公分長、用 1 公斤的力，大約就是 1 N·m。</b>手握的位置離螺絲越遠，同樣的力扭力越大。</p>
+<ul style="margin:0;padding-left:1.3em;display:grid;gap:6px">
+<li><b>2–4 N·m（碟盤、水壺架）</b>：用棘輪短柄，只用三根手指捏著轉，轉到「緊了」就停。這一級最容易鎖過頭把螺絲鎖壞。</li>
+<li><b>5–8 N·m（龍頭、變把、卡鉗、變速器）</b>：握住短柄，只用手腕的力量，大約像用手指提起一袋 5 公斤米。不要用到整隻手臂。</li>
+<li><b>35–45 N·m（曲柄、踏板）</b>：用長一點的工具，例如踏板扳手或套筒棘輪，整隻手臂穩穩出力。握在大約 20 公分處，像提起 20 公斤的力量。</li>
+</ul>
+<p style="margin-top:8px;color:var(--mute);font-size:14px">鎖完再檢查：碟盤和卡鉗騎一次後看有沒有鬆；曲柄螺絲騎 20–50 公里後再鎖一次。</p></div>
+<div class="scroll"><table class="tqt stack" id="tqTable"></table></div>
+</section>
+
+<section id="vLog" class="view" hidden>
+<style>
+.due{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:10px;margin-top:6px}
+.dc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:4px}
+.dc b{font-size:16px}.dc .st{font-size:14px}.dc .st.over{color:var(--acc);font-weight:700}.dc .st.ok{color:var(--mute)}
+.dc .last{font-size:13px;color:var(--mute)}
+.dc button{justify-self:start;min-height:40px;margin-top:4px}
+.logf{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.logf h3{margin:0 0 10px;font-size:16px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin-bottom:12px}
+.fgrid label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.fgrid input,.fgrid select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px}
+.hist{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.hist li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.hist .d{font-weight:700;white-space:nowrap;font-size:15px}.hist .w{font-size:15px}.hist .n{grid-column:2;color:var(--mute);font-size:14px}
+.hist button{min-height:36px;font-size:14px}
+.empty{color:var(--mute);padding:10px 0}
+</style>
+<h2 class="vh">保養紀錄</h2>
+<p class="sub" id="storeNote">正在連接儲存空間…</p>
+<div class="rstats" id="logSummary" style="margin:6px 0 12px"></div>
+<div class="due" id="dueBox"></div>
+<form class="logf" id="logForm">
+<h3>新增一筆紀錄</h3>
+<div class="fgrid">
+<label>日期<input type="date" id="lDate" required></label>
+<label>做了什麼<select id="lItem"></select></label>
+<label>里程（選填，公里）<input id="lKm" inputmode="numeric" placeholder="例如 1200"></label>
+<label>備註（選填）<input id="lNote" placeholder="例如 換了 CS-HG200-8"></label>
+</div>
+<button class="btn pri" type="submit">儲存</button> <span class="sub" id="logMsg"></span>
+</form>
+<h2 class="vh" style="font-size:20px">歷史紀錄</h2>
+<ul class="hist" id="hist"></ul>
+<div class="shop" id="backupBox" style="margin-top:18px">
+  <h3>資料備份與還原（JSON）</h3>
+  <p class="sub">把保養紀錄、已勾選工具、零件備註與主題設定匯出成檔案，換電腦或手機時可直接還原。</p>
+  <div class="acts" style="margin-top:8px">
+    <button class="btn pri" type="button" id="btnExport">匯出備份檔</button>
+    <button class="btn" type="button" id="btnImport">匯入還原</button>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+  </div>
+  <p class="sub" id="backupMsg" style="margin:8px 0 0"></p>
+</div>
+</section>
+
+<section id="vParts" class="view" hidden>
+<style>
+.pt .st{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;white-space:nowrap}
+.pt .st.y{background:light-dark(#e6f4ea,#173322);color:light-dark(#1e6b3a,#8fd6a8)}.pt .st.g{background:var(--accsoft);color:var(--acc)}.pt .st.n{background:light-dark(#eeeeec,#2a2d31);color:var(--mute)}
+.pt input{font:inherit;font-size:16px;width:100%;min-width:140px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 10px}
+.pt td:first-child{font-weight:700;white-space:nowrap}
+</style>
+<style>
+.proj{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:12px;padding:16px 18px;margin:14px 0 6px}
+.proj h3{margin:0 0 4px;font-size:20px}.proj h4{margin:14px 0 6px;font-size:15px}
+.proj ul{margin:0;padding-left:1.3em;display:grid;gap:6px}.proj li{font-size:15px}
+.proj .tl2{display:flex;flex-wrap:wrap;gap:6px}.proj .tl2 span{font-size:14px;padding:4px 10px;border-radius:99px;background:light-dark(#e6f4ea,#173322);color:light-dark(#1e6b3a,#8fd6a8)}.proj .tl2 span.no{background:var(--accsoft);color:var(--acc)}
+</style>
+<div class="proj" id="projCrank">
+<h3>換牙盤計畫</h3>
+<p class="sub" style="margin:0">你的是方孔三盤 48/38/28 加護盤，配 8 速。換同規格的最簡單：前變、後變、變把都不用動。</p>
+<h4>要買什麼</h4>
+<ul>
+<li><b>牙盤</b>：方孔（JIS）、三盤 48-38-28T、7/8 速、附護盤。例如 Shimano Altus FC-M311 或 Tourney FC-TY501（48-38-28 版本）。</li>
+<li><b>曲柄長度</b>：看舊曲柄內側印的數字（通常是 170 或 175），買一樣的。</li>
+<li><b>中軸（BB）</b>：你幾個月前才在車行換過，正常不用一起換。這兩款牙盤建議配軸心約 122.5–123mm 的方孔 BB。拆下右曲柄時看 BB 本體上印的數字（例如「68-122.5」），或直接問當初的車行；長度差太多，前變會調不準或掉鏈。</li>
+<li><b>防塵蓋</b>：新牙盤通常附曲柄螺絲，但你右邊的防塵蓋本來就掉了，沒附的話另外買一對。</li>
+<li><b>鏈條（看情況）</b>：先用鏈條尺量，伸長到 0.75% 就一起換，不然舊鏈條配新齒盤容易滑齒。</li>
+</ul>
+<h4>工具</h4>
+<div class="tl2" id="projTools"></div>
+<div class="shop" style="margin:12px 0 0">
+  <h3 style="margin:0 0 6px;font-size:15px">中軸（BB）長度速記</h3>
+  <p class="sub" style="margin:0 0 8px">FC-M311 / FC-TY501 建議配軸心約 <b>122.5–123 mm</b>（68mm 五通）。拆下右曲柄時看到 BB 上印的字就記在這裡：</p>
+  <div class="row">
+    <input id="bbCode" placeholder="例如 68-122.5" style="font:inherit;font-size:15px;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);flex:1 1 180px">
+    <button class="btn" type="button" id="bbSave">存到中軸備註</button>
+    <span class="sub" id="bbMsg"></span>
+  </div>
+</div>
+<div class="acts">
+  <button class="btn pri" type="button" id="projFix">用修車模式一步步換</button>
+  <button class="btn" type="button" id="projBB3d">在 3D 看中軸內部構造</button>
+</div>
+</div>
+<h2 class="vh">我的零件清單</h2>
+<p class="sub">去車行或網購前打開這頁。「推估」和「未確認」的項目，看到零件上印的型號就填在「我的備註」，會自動存起來。</p>
+<div class="scroll"><table class="tqt stack pt" id="partsTable"></table></div>
+</section>
+
+<div class="fix" id="fix" hidden role="dialog" aria-modal="true" aria-labelledby="fixT">
+<style>
+.fix{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;gap:12px;padding:16px 18px 18px}
+.fix>*{max-width:760px;width:100%;margin:0 auto}
+.fixTop{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.fixTop h2{margin:2px 0 0;font-size:22px;line-height:1.2}.fixSub{font-size:14px;color:var(--mute)}
+.fixBar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.fixBar i{display:block;height:100%;background:var(--acc);transition:width .2s}
+.fixBody{flex:1;display:flex;flex-direction:column;justify-content:center;cursor:pointer;min-height:0;overflow:auto}
+.fixN{font-size:18px;color:var(--acc);font-weight:700}
+.fixS{font-size:clamp(22px,4.6vw,32px);line-height:1.45;margin:10px 0}
+.fixTools{color:var(--mute);font-size:16px;margin:0}
+.fixNav{display:grid;grid-template-columns:1fr 2fr;gap:12px}
+.big{min-height:76px;font-size:20px;border-radius:14px;border:1px solid var(--line);background:var(--panel)}
+.big.pri{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}
+.big:disabled{opacity:.35}
+</style>
+<div class="fixTop"><div><div class="fixSub" id="fixSub"></div><h2 id="fixT"></h2></div><button class="btn" id="fixX" type="button">關閉</button></div>
+<div class="fixBar"><i id="fixBar"></i></div>
+<div class="fixBody" id="fixBody"><div class="fixN" id="fixN"></div><p class="fixS" id="fixS"></p><p class="fixTools" id="fixTools"></p></div>
+<div class="fixNav"><button class="big" id="fixP" type="button">← 上一步</button><button class="big pri" id="fixNx" type="button">下一步 →</button></div>
+</div>
+
+<button class="back3d" type="button" id="back3d" hidden>↑ 回到 3D</button>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script>
+setTimeout(()=>{if(!window.__ok){const l=document.getElementById('load');if(l)l.textContent='3D 模型載入失敗，請重新整理頁面試試。'}},20000);
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+{
+const $=id=>document.getElementById(id);
+
+/* ---------- 零件說明 ---------- */
+const INFO={
+frame:{n:'車架',en:'Frame',sys:'車架',fn:'整台車的骨架，所有零件都裝在上面。Free 系列是鋁合金車架。',chk:'洗車時順便用手電筒看焊道、五通下方、後下叉附近有沒有裂痕或凹痕。',fix:'發現裂痕就不要再騎，交給車店判斷。鋁合金車架裂了通常不建議修補。',tool:'抹布、手電筒'},
+fork:{n:'前叉',en:'Fork',sys:'轉向',fn:'夾住前輪並把轉向從把手傳下來。Free 2.0 一般是硬叉（沒有避震）。',chk:'看叉腳有沒有彎、下方勾爪（夾快拆的地方）乾淨沒有毛邊。',fix:'撞過之後放手騎會一直偏一邊，可能是前叉或輪子歪了，前叉彎了要換新的。',tool:'拆前叉要先拆龍頭與上蓋（5mm 內六角）'},
+headset:{n:'碗組',en:'Headset',sys:'轉向',fn:'讓前叉在頭管裡順暢轉動的上下兩組軸承。',chk:'捏住前煞前後推車，頭管處喀喀晃＝碗組鬆了；左右轉把手會卡卡的＝軸承壞了。',fix:'有晃動：先鬆龍頭側邊兩顆螺絲 → 鎖上蓋螺絲到不晃但轉得順 → 把手對正後再鎖回側邊螺絲。',tool:'5mm 內六角',tq:'上蓋只要消除間隙就好，不要鎖死，不然轉向會卡。'},
+stem:{n:'龍頭',en:'Stem',sys:'轉向',fn:'連接前叉豎管與把手，決定把手的高度和前後距離。',chk:'用兩腿夾住前輪再轉把手，把手不應該跟輪子錯開轉動。',fix:'把手跟輪子不正：鬆開側邊兩顆螺絲、對正後左右交替鎖緊。',tool:'4mm 或 5mm 內六角',tq:'常見 5–6 N·m，以龍頭上印的數字為準。'},
+handlebar:{n:'平把',en:'Flat handlebar',sys:'轉向',fn:'控制方向，上面裝握把、變速把、煞車把。',chk:'兩端要有塞頭或握把蓋住，把手不能彎。',fix:'想調整角度：龍頭前蓋的螺絲用對角順序慢慢鬆、慢慢鎖，讓上下間隙一樣大。',tool:'4mm 內六角',tq:'前蓋螺絲常見 5–6 N·m。'},
+grip:{n:'握把',en:'Grip',sys:'轉向',fn:'手握的地方，影響舒適度和止滑。',chk:'用力扭會不會轉動、橡膠有沒有破。',fix:'套入式握把可以噴一點酒精幫助拆裝，乾了就固定；鎖式握把外側有小螺絲。',tool:'2.5–3mm 內六角（鎖式）'},
+lever:{n:'變速把＋煞車把',en:'Shifter & brake lever',sys:'操控',fn:'你的是 Shimano 二合一把：煞車把和變速撥桿做在同一個座上。右手管後變速（8 段）、左手管前變速（3 段）。哪一手煞前輪要看出廠設定，先捏捏看確認。',chk:'煞車把捏到底之前就要有煞車力，不可以碰到把手。',fix:'煞車變軟：把煞把上的調整螺絲往外轉（逆時針）就會變緊。變速不準：轉變把上的調整螺絲，每次半圈試試。二合一把壞了要整組換（例如 Shimano EF 系列 3×8 速）。',tool:'手指、5mm 內六角（移動位置用）'},
+seatpost:{n:'座管',en:'Seatpost',sys:'座位',fn:'撐住座墊，用來調整座墊高度。',chk:'拉高時不能超過管身上的最低插入線（MIN INSERT）。',fix:'座管卡住拔不出來：平常每隔幾個月拔出來擦乾淨，薄塗一層黃油再裝回去。',tool:'看座管束是快拆還是螺絲'},
+saddle:{n:'座墊',en:'Saddle',sys:'座位',fn:'坐的地方，可以調高低、前後位置和角度。',chk:'騎乘時座墊會點頭或歪掉＝下方固定螺絲鬆了。',fix:'找高度的簡單方法：坐上去，腳跟放在踏板最低點時腿剛好打直，正常踩時膝蓋就會微彎。',tool:'5 或 6mm 內六角',tq:'依座管頭上印的數值鎖緊。'},
+seatClamp:{n:'座管束',en:'Seat clamp',sys:'座位',fn:'把座管夾緊在車架上。',chk:'坐上去座墊會慢慢往下滑＝太鬆。',fix:'快拆式：扳手打開，轉另一頭的螺母調鬆緊，再把扳手扳下，扳下時要有點力。',tool:'無（快拆式）或 4–5mm 內六角'},
+bb:{n:'五通（BB）',en:'Bottom bracket',sys:'傳動',fn:'曲柄轉動用的軸承，裝在車架最下方的五通管裡。入門車常見方孔軸心（依年份可能不同）。',chk:'抓住曲柄左右推會晃，或踩踏時有喀喀聲，就要檢查 BB。',fix:'更換需要專用套筒。注意：常見的牙式 BB 右邊（鏈條那一側）是反牙，要「順時針」才會鬆。',tool:'BB 套筒、曲柄拔取器、大扳手'},
+crank:{n:'曲柄＋大盤',en:'Crankset',sys:'傳動',fn:'把踩踏的力量傳到 3 片齒盤（大盤），再透過鏈條帶動後輪。你的是方孔三盤曲柄，最外側有一圈黑色塑膠護盤，防止褲管被齒咬到。',chk:'齒片的齒有沒有磨成像鯊魚鰭一樣歪斜、曲柄固定螺絲有沒有鬆。',fix:'方孔曲柄要用拔取器拆，千萬不要用鐵鎚敲。大盤磨損通常和鏈條、飛輪一起換。照片裡右曲柄中心的防塵蓋好像不見了，螺絲直接露出來，建議補一個（很便宜），免得進水生鏽、以後拆不下來。',tool:'曲柄拔取器、8mm 內六角（你的車是這個）',tq:'方孔曲柄固定螺絲常見 35–45 N·m。'},
+pedal:{n:'踏板',en:'Pedal',sys:'傳動',fn:'腳踩的地方。',chk:'用手轉轉看順不順、有沒有晃。',fix:'重點：左踏板是反牙！兩邊一樣的記法：往「車尾方向」轉是鬆開，往「車頭方向」轉是鎖上。裝之前牙紋塗一點黃油。',tool:'15mm 踏板扳手或 6/8mm 內六角',tq:'常見 35–40 N·m。'},
+chain:{n:'鏈條',en:'Chain',sys:'傳動',fn:'把大盤的力量傳到後輪的飛輪。',chk:'大約每 200–300 公里或淋雨之後清潔上油；用鏈條尺量伸長，到 0.75% 就該換。照片裡鏈條看起來偏乾，車停戶外容易淋雨，建議先上一次油。',fix:'有異音、會掉鏈：先清潔上油，再檢查伸長。8 速鏈條可以用 8 速專用快扣。',tool:'鏈條油、打鏈器、快扣鉗、鏈條尺'},
+fd:{n:'前變速器',en:'Front derailleur',sys:'傳動',fn:'把鏈條推到前面 3 片大盤之間切換。你的是束環固定在座管上、線從下方拉的款式。',chk:'外導片和最大那片齒盤的齒尖之間大約 1–3mm 空隙。',fix:'鏈條往外掉：鎖緊 H 限位螺絲一點；往內掉到五通：鎖緊 L 限位螺絲一點。每次轉 1/4 圈試。照片裡導片和彈簧已經有鏽，可以用刷子清一清，在轉軸處滴一點油。',tool:'十字起子、5mm 內六角'},
+rd:{n:'後變速器',en:'Rear derailleur',sys:'傳動',fn:'你的是 Shimano Altus RD-M310（7/8 速）。負責把鏈條推到後面 8 片飛輪之間，下方兩個導輪（上 13T、下 15T）也負責拉緊鏈條。它最大能配 34T 飛輪、總容量 43T：你的前 48/38/28、後 12–32，相差 20＋20＝40T，在範圍內。',chk:'從車子正後方看，導輪要跟齒片排成一直線；歪了代表吊耳被撞彎。另外換到最大片（32T）時，上導輪和齒片之間要留一點空隙，太近會喀喀響。',fix:'跳齒或變不過去：先轉變把或後變上的線調整螺絲（每次半圈）。上導輪頂到大齒片：調後變背面的 B 螺絲（B-tension），讓它退開一點。鏈條掉進輻條或掉出最小片：調 H、L 限位螺絲。吊耳彎了要用校正器扳正。換新的就買同型號 RD-M310。',tool:'十字起子、5mm 內六角、吊耳校正器'},
+cassette:{n:'飛輪',en:'Freewheel / Cassette',sys:'傳動',fn:'後輪上的 8 片齒片：大片好爬坡，小片跑得快。你的是 Shimano CS-HG200-8（8 速，12-14-16-18-21-24-28-32T），套在 HG 規格塔基上，用鎖環固定。',chk:'齒尖有沒有磨尖、齒縫卡的油泥要刷乾淨。',fix:'拆的時候用鏈條鞭固定齒片，卡式飛輪拆卸器（Shimano 規格）卡進鎖環後逆時針轉。下次換一樣買 CS-HG200-8 12-32T 就好（附鎖環），或其他 8 速 HG 卡式飛輪，直接套上塔基、不需要墊片。8 速飛輪配 6/7/8 速的 HG 或 IG 鏈條。',tool:'卡式飛輪拆卸器、鏈條鞭、大活動扳手',tq:'鎖環常見 30–50 N·m。'},
+wheel:{n:'輪組',en:'Wheel (rim, hub, spokes)',sys:'輪組',fn:'700C 輪框，中間的花鼓有軸承，輻條把輪框撐住。',chk:'把車架起來轉輪子，看輪框有沒有左右擺動（偏擺）、輻條有沒有鬆或斷。',fix:'輕微偏擺可以用輻條扳手微調，不熟的話交給車店比較保險。',tool:'輻條扳手'},
+tire:{n:'外胎',en:'Tire',sys:'輪組',fn:'和地面接觸。你的輪胎尺寸是 700x32C（寬 32mm），前胎是 CST Ciudad、後胎是 CST City Parkour。建議胎壓範圍印在胎側（psi 或 bar），打氣時照那個範圍打。',chk:'每週檢查胎壓；看看胎面有沒有玻璃碎片、側邊有沒有裂紋。',fix:'爆胎：用挖胎棒把外胎一邊撥出來，用手小心摸一圈外胎內側，把刺挑出來，不然換了新內胎還會再破。換外胎買 700x32C；想騎得更舒服可以考慮 700x35C，但要先確認車架和擋泥板的空間夠不夠。',tool:'挖胎棒、打氣筒（先看是美式還是法式氣嘴）'},
+tube:{n:'內胎',en:'Inner tube',sys:'輪組',fn:'裝空氣的那一圈，藏在外胎裡面。買內胎要選標示涵蓋 700x32C 的（常見寫 700x28–32C 或 700x32–35C），氣嘴種類（美式或法式）要和你的輪框孔一樣。',chk:'氣嘴要垂直於輪框，不要歪。',fix:'補胎：打氣後泡水找氣泡 → 用砂紙磨粗 → 塗膠等它變霧面 → 貼補片壓緊。裝回時先打一點氣，避免被挖胎棒夾破。',tool:'補胎片、膠水、挖胎棒、打氣筒'},
+rotor:{n:'碟盤',en:'Disc rotor',sys:'煞車',fn:'鎖在花鼓上，煞車時來令片夾住它讓輪子停下來。',chk:'不要用手摸（手上的油會讓煞車變差、會叫）；看看有沒有變形。',fix:'煞車有嘰嘰聲：用酒精擦碟盤。輕微變形可以用碟盤矯正器扳回來。',tool:'T25 星型扳手',tq:'6 孔螺絲常見 2–4 N·m，用對角順序鎖。'},
+caliper:{n:'煞車卡鉗',en:'Brake caliper',sys:'煞車',fn:'機械碟煞：煞車線拉動卡鉗外側的臂，把來令片推去夾住碟盤。（模型的卡鉗外形取自開放模型，你的車多了一支拉線的臂，模型上用銀色小臂表示。）',chk:'從卡鉗上方看來令片，摩擦材剩不到約 1mm 就該換。',fix:'碟盤會磨到卡鉗（沙沙聲）：鬆開兩顆固定螺絲，捏住煞車把不放，再把螺絲鎖回，讓卡鉗自己對中。',tool:'5mm 內六角',tq:'固定螺絲常見 6–8 N·m。'},
+fender:{n:'擋泥板',en:'Fender',sys:'配件',fn:'擋住輪子甩起來的泥水。你的是夾式：前面夾在前叉上，後面一長片夾在座管上，有黃色反光條。',chk:'騎乘時會不會碰到輪胎、有沒有沙沙聲。',fix:'磨到輪胎：調整夾具角度，讓它和輪胎的間隔一樣。',tool:'手、小內六角或十字起子'},
+kickstand:{n:'側腳架',en:'Kickstand',sys:'配件',fn:'停車時撐住車子，裝在左邊後下叉靠後輪的位置。',chk:'固定螺絲會不會鬆、車停著會不會越來越斜。',fix:'鬆了就把螺絲鎖回，不要鎖太大力，以免把鋁合金車架夾變形。',tool:'5–6mm 內六角'},
+cage:{n:'水壺架',en:'Bottle cage',sys:'配件',fn:'放水壺，用兩顆螺絲鎖在下管上。',chk:'螺絲有沒有鬆。',fix:'螺絲生鏽卡住：平常可以拆下來上一點黃油再鎖回。',tool:'4mm 內六角'},
+phone:{n:'手機架',en:'Phone mount',sys:'配件',fn:'夾在把手上放手機導航。',chk:'夾緊後手機不晃、夾具沒有裂。',fix:'鬆了重新鎖緊夾具，注意不要壓到煞車線或變速線。',tool:'手或小內六角'},
+light:{n:'前燈',en:'Front light',sys:'配件',fn:'夜間照明，綁在把手右邊。',chk:'電量夠不夠、燈要照向前方地面，不要直射對向來車。',fix:'充電孔進水不亮：擦乾、放乾後再充。',tool:'不需要'},
+bell:{n:'車鈴',en:'Bell',sys:'配件',fn:'提醒行人或其他車子，裝在把手左邊。',chk:'按下去會不會響。',fix:'鈴聲變小：拆開鈴蓋清一下裡面的灰塵。',tool:'小十字起子'},
+cables:{n:'煞車線與變速線',en:'Brake & shift cables',sys:'操控',fn:'外面黑色的是線管，裡面是鋼絲內線。你的車是「半內走線」：兩條變速線從下管靠近頭管兩側的孔鑽進車架，從五通下方出來，再接到前後變速器（前變從下方拉線）。模型裡半透明的那段，就是藏在下管裡面的部分。煞車線都走在車架外面：前煞沿前叉，後煞沿上管下方到後卡鉗。',chk:'線管有沒有裂開或折到；內線在出口處有沒有生鏽、散開。捏煞把或撥變速時會卡卡的，通常是線管裡髒了或內線生鏽。',fix:'只換變速內線的話：舊內線從變速器那頭鬆開抽出，新內線從變把穿進去，沿著車架裡的路線穿到五通下方出來。如果裡面有導管就很好穿，卡住時可以用內走線工具帶線。內線生鏽或散開就換新的（煞車線和變速線粗細不同，不要買錯）。換線之後要重新調變速和煞車的鬆緊，線尾記得壓上線尾套，避免散開。',tool:'專用線剪、5mm 內六角、線尾套'},
+hub:{n:'花鼓',en:'Hub',sys:'輪組',fn:'輪子正中間轉動的部分：輪軸穿過它，裡面有軸承（入門車多半是鋼珠＋珠碗），兩邊的凸緣穿輻條連到輪框。後花鼓右邊多一個 HG 塔基，飛輪就套在上面。',chk:'快拆夾緊後，抓住輪框左右扳，有喀噠喀噠的間隙＝珠碗鬆了；把車架起來轉輪子，轉一下就停或有沙沙聲＝軸承太緊或髒了。',fix:'珠碗鬆緊可以自己調，清潔換黃油也可以自己做：按「拆開看內部」照步驟一步步來。花鼓殼本身壞了要連輻條重編，交給車行。',tool:'前 13mm／後 15mm 花鼓扳手、17mm 扳手（你的套筒組可用）、黃油'},
+qr:{n:'快拆桿',en:'Quick release',sys:'輪組',fn:'不用工具就能拆裝輪子。',chk:'扳手扳下來時要用點力，手掌會壓出痕跡才算夠緊；扳手朝後或朝上，避免被東西勾到。',fix:'關不緊：打開扳手，把另一頭螺母順時針轉一點點再關上。',tool:'不需要'}
+};
+
+/* ---------- 零件清單：id → 名稱、說明、拆開方向 ---------- */
+const DEF={
+frame:['車架','frame',[0,0,0]],fork:['前叉','fork',[.34,-.14,0]],headset:['碗組','headset',[.32,.2,0]],
+stem:['龍頭','stem',[.32,.42,0]],handlebar:['平把','handlebar',[.32,.64,0]],
+gripL:['左握把','grip',[.32,.64,-.38]],gripR:['右握把','grip',[.32,.64,.38]],
+leverL:['左二合一把（前變＋煞車）','lever',[.38,.5,-.24]],leverR:['右二合一把（後變＋煞車）','lever',[.38,.5,.24]],
+seatpost:['座管','seatpost',[-.12,.4,0]],saddle:['座墊','saddle',[-.17,.66,0]],seatClamp:['座管束','seatClamp',[-.04,.24,.26]],
+bb:['五通 BB','bb',[0,-.24,0]],crank:['右曲柄＋大盤','crank',[.05,-.12,.42]],crankL:['左曲柄','crank',[.05,-.12,-.42]],
+pedalR:['右踏板','pedal',[.05,-.12,.7]],pedalL:['左踏板','pedal',[.05,-.12,-.7]],
+chain:['鏈條','chain',[-.2,-.3,.78]],fd:['前變速器','fd',[.02,.3,.4]],rd:['後變速器','rd',[-.36,-.22,.48]],cassette:['飛輪','cassette',[-.62,.05,.32]],
+frontWheel:['前輪框＋輻條','wheel',[.78,0,0]],rearWheel:['後輪框＋輻條','wheel',[-.78,0,0]],frontHub:['前花鼓','hub',[1.25,0,0]],rearHub:['後花鼓','hub',[-1.25,0,0]],
+frontTire:['前外胎','tire',[.78,0,.52]],rearTire:['後外胎','tire',[-.82,0,.68]],
+frontTube:['前內胎','tube',[.78,0,.88]],rearTube:['後內胎','tube',[-.82,0,1.04]],
+frontQR:['前快拆','qr',[.78,0,-.72]],rearQR:['後快拆','qr',[-.78,0,-.72]],
+frontRotor:['前碟盤','rotor',[.72,0,-.36]],rearRotor:['後碟盤','rotor',[-.72,0,-.36]],
+cables:['煞車線與變速線','cables',[.05,.3,-.85]],frontCaliper:['前卡鉗','caliper',[.46,.22,-.46]],rearCaliper:['後卡鉗','caliper',[-.42,.22,-.46]],
+fenderF:['前擋泥板','fender',[.55,.5,0]],fenderR:['後擋泥板','fender',[-.62,.55,0]],kickstand:['側腳架','kickstand',[-.15,-.05,-.6]],cage:['水壺架','cage',[.12,.18,-.5]],phone:['手機架','phone',[.32,.95,-.22]],light:['前燈','light',[.48,.78,.32]],bell:['車鈴','bell',[.32,.82,-.4]]
+};
+const GROUPS=[['車架與操控',['frame','fork','headset','stem','handlebar','gripL','gripR','leverL','leverR','cables']],['座位',['seatpost','saddle','seatClamp']],['傳動',['crank','crankL','pedalL','pedalR','bb','chain','fd','rd','cassette']],['輪組',['frontWheel','rearWheel','frontHub','rearHub','frontTire','rearTire','frontTube','rearTube','frontQR','rearQR']],['煞車',['frontRotor','rearRotor','frontCaliper','rearCaliper']],['配件',['fenderF','fenderR','kickstand','cage','phone','light','bell']]];
+
+const own=(...ids)=>Object.fromEntries(ids.map(i=>[i,'own'])),wit=(s,...ids)=>Object.fromEntries(ids.map(i=>[i,s]));
+const STEPS=[
+{t:'完整組裝',d:'這是組好的車。按「下一步」，照修車常見的順序一步步拆開。',m:{}},
+{t:'1. 拆配件',d:'先把擋泥板、側腳架、水壺架和把手上的手機架、前燈、車鈴拿掉，後面拆輪子、把手才不會卡到。',m:own('fenderF','fenderR','kickstand','cage','phone','light','bell')},
+{t:'2. 拆前輪',d:'打開快拆扳手、轉鬆對面螺母，抬起車頭讓輪子掉出來。碟煞車拆下輪子後不要捏煞車把，來令片會合起來。',m:wit('frontWheel','frontWheel','frontHub','frontTire','frontTube','frontRotor','frontQR')},
+{t:'3. 拆後輪',d:'先把鏈條換到後面最小的齒片，打開快拆，把後變速器往後拉，輪子往下往前推出來。',m:wit('rearWheel','rearWheel','rearHub','rearTire','rearTube','rearRotor','rearQR','cassette')},
+{t:'4. 拆外胎與內胎',d:'先放光氣，從氣嘴對面用挖胎棒撬起外胎一邊，沿著輪框撥出來，再把內胎抽出。',m:own('frontTire','frontTube','rearTire','rearTube')},
+{t:'5. 拆碟盤、飛輪、快拆桿',d:'碟盤用 T25 星型扳手按對角順序鬆螺絲。你的車是卡式飛輪：先抽掉快拆桿，用鏈條鞭固定飛輪，卡式飛輪拆卸器卡進鎖環，逆時針轉開。花鼓本身要拆掉輻條才能和輪框分開，平常不會這樣拆；模型把它拉出來讓你看位置，花鼓保養請看「內部構造」。',m:own('frontRotor','rearRotor','cassette','frontQR','rearQR','frontHub','rearHub')},
+{t:'6. 拆煞車卡鉗',d:'先鬆開煞車線的固定螺絲，再拆下鎖在車架和前叉上的兩顆固定螺絲。',m:own('frontCaliper','rearCaliper')},
+{t:'7. 拆鏈條',d:'找到快扣，用快扣鉗打開；沒有快扣就用打鏈器推出一根插銷。裝回去要用新插銷或新快扣。',m:own('chain')},
+{t:'8. 拆前、後變速器',d:'先鬆變速線固定螺絲，再拆後變速器（吊耳上一顆 5mm）和前變速器（束環上一顆螺絲）。最後把煞車線和變速線從線管裡抽出來。',m:own('fd','rd','cables')},
+{t:'9. 拆踏板與曲柄',d:'踏板兩邊都往「車尾方向」轉就是鬆（左邊是反牙）。曲柄用拔取器拆，不要用鐵鎚敲。',m:own('pedalL','pedalR','crank','crankL')},
+{t:'10. 拆五通 BB',d:'用 BB 套筒工具。牙式 BB 的右側（鏈條那邊）是反牙，順時針才會鬆。',m:own('bb')},
+{t:'11. 拆座墊與座管',d:'打開座管束快拆，把座管連座墊一起抽出來，之後再鬆座墊下方的螺絲把兩者分開。',m:own('seatpost','saddle','seatClamp')},
+{t:'12. 拆把手組',d:'握把、變把、煞把依序從把手滑出；龍頭前蓋螺絲交叉鬆開取下把手，再鬆龍頭側邊螺絲和上蓋。',m:own('gripL','gripR','leverL','leverR','handlebar','stem')},
+{t:'13. 拆前叉與碗組',d:'龍頭拿掉之後一手托住前叉，前叉就能從頭管下方抽出，碗組軸承跟著出來。剩下的就是車架本體。',m:own('fork','headset')}
+];
+
+/* ---------- 場景 ---------- */
+const stage=$('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;
+const camera=new THREE.PerspectiveCamera(34,1,.05,50);
+const HOME_POS=new THREE.Vector3(1.55,1.25,3.3),HOME_T=new THREE.Vector3(0,.45,0);if(innerWidth<600)HOME_POS.lerp(HOME_T,.22);
+camera.position.copy(HOME_POS);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.copy(HOME_T);controls.enableDamping=true;controls.minDistance=.5;controls.maxDistance=8;controls.maxPolarAngle=Math.PI*.495;
+scene.add(new THREE.HemisphereLight(0xffffff,0x6b6f75,.9));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(1.8,4,2.6);sun.castShadow=true;
+sun.shadow.mapSize.set(innerWidth<600?1024:2048,innerWidth<600?1024:2048);Object.assign(sun.shadow.camera,{left:-2.2,right:2.2,top:2.2,bottom:-2.2,near:.5,far:10});sun.shadow.bias=-.0004;
+scene.add(sun);
+const fill=new THREE.DirectionalLight(0xffffff,.5);fill.position.set(-3,2,-2);scene.add(fill);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(12,12),new THREE.ShadowMaterial({opacity:.18}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const grid=new THREE.GridHelper(6,30,0x999999,0x999999);grid.material.transparent=true;grid.material.opacity=.25;grid.position.y=.001;scene.add(grid);
+
+/* ---------- 材質 ---------- */
+const COLORS=[['你的車（銀灰）',0xc4c7c3],['鈦灰',0x7d8288],['消光黑',0x2a2c30],['競速紅',0xb3262e],['寶石藍',0x1f4f9c],['白',0xe6e6e3],['墨綠',0x2f5a45]];
+let frameColor=COLORS[0][1];
+try{const c=localStorage.getItem('trinx-free2-color');if(c!==null&&COLORS.some(x=>x[1]===+c))frameColor=+c}catch(e){}
+const MAT={alu:[0xc3c6ca,.85,.32],dark:[0x3d4044,.6,.45],black:[0x1d1f22,.2,.6],rubber:[0x222325,0,.92],steel:[0xa9adb2,.9,.28],saddle:[0xb9bdbf,0,.8],stem:[0x93a69f,.7,.35],yellow:[0xd9d62a,.1,.5],tube:[0x585e66,0,.8],chain:[0x80858b,.9,.35],acc:[0xe9ecef,.1,.3],rim:[0x1b1c1e,.55,.38],hub:[0x2a2c2f,.6,.35],housing:[0x121315,.05,.45],silver:[0xb8bcc0,.85,.3]};
+const paints=[];
+const P={};let curId=null;
+function part(id){const [name,info,v]=DEF[id];const g=new THREE.Group();g.userData.id=id;scene.add(g);P[id]={id,name,info,v:new THREE.Vector3(...v),cur:new THREE.Vector3(),g,mats:[]};return g}
+function mk(k){if(k==='paint'){const m=new THREE.MeshStandardMaterial({color:frameColor,metalness:.4,roughness:.42});paints.push(m);return m}const s=MAT[k];return new THREE.MeshStandardMaterial({color:s[0],metalness:s[1],roughness:s[2]})}
+function add(g,geo,k){const m=new THREE.Mesh(geo,mk(k));m.castShadow=true;m.receiveShadow=true;g.add(m);P[g.userData.id].mats.push(m.material);return m}
+const V=(x,y,z=0)=>new THREE.Vector3(x,y,z),UP=V(0,1,0);
+function cyl(g,a,b,r,k,seg=16){const d=b.clone().sub(a),L=d.length();const m=add(g,new THREE.CylinderGeometry(r,r,L,seg),k);m.position.copy(a).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(UP,d.normalize());return m}
+function cylZ(g,c,r,len,k,seg=20){return cyl(g,V(c.x,c.y,c.z-len/2),V(c.x,c.y,c.z+len/2),r,k,seg)}
+function box(g,c,sx,sy,sz,k,rz=0){const m=add(g,new THREE.BoxGeometry(sx,sy,sz),k);m.position.copy(c);m.rotation.z=rz;return m}
+function tor(g,c,R,t,k,seg=64){const m=add(g,new THREE.TorusGeometry(R,t,12,seg),k);m.position.copy(c);return m}
+
+/* ---------- 幾何：x 往前、y 往上、z 往右（鏈條側），單位公尺 ---------- */
+const RA=V(-.52,.344),FA=V(.53,.344),BB=V(-.08,.28),ST=V(-.24,.8),HT=V(.36,.84),HB=V(.4,.7);
+const sd=ST.clone().sub(BB).normalize(),hd=HT.clone().sub(HB).normalize();
+const at=(p,d,s)=>p.clone().addScaledVector(d,s),L=(a,b,t)=>a.clone().lerp(b,t),Zax=V(0,0,1),DEG=Math.PI/180;
+function tube(g,a,b,rx,rz,k,rt){const d=b.clone().sub(a),len=d.length();d.normalize();
+const geo=new THREE.CylinderGeometry(rt??1,1,len,28);geo.scale(rx,1,rz);
+const z=Zax.clone().addScaledVector(d,-d.dot(Zax)).normalize(),x=new THREE.Vector3().crossVectors(d,z);
+const m=add(g,geo,k);m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,d,z));m.position.copy(a).addScaledVector(d,len/2);return m}
+function extr(shape,depth,cs=12){const geo=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:cs});geo.translate(0,0,-depth/2);return geo}
+function circ(r,cw){const p=cw?new THREE.Path():new THREE.Shape();p.absarc(0,0,r,0,Math.PI*2,!!cw);return p}
+function gearShape(N,rp,h,holeR){const s=new THREE.Shape(),p=Math.PI*2/N;let first=true;
+for(let i=0;i<N;i++){const a=i*p;for(const [t,r] of[[a-.5*p,rp-h*.55],[a-.2*p,rp+h*.45],[a+.2*p,rp+h*.45]]){const x=r*Math.cos(t),y=r*Math.sin(t);if(first){s.moveTo(x,y);first=false}else s.lineTo(x,y)}}
+s.closePath();if(holeR)s.holes.push(circ(holeR,true));return s}
+const pitchR=n=>.0127/(2*Math.sin(Math.PI/n));
+function lathe(g,pts,k,seg=96){const geo=new THREE.LatheGeometry(pts.map(([r,y])=>new THREE.Vector2(r,y)),seg);geo.rotateX(Math.PI/2);return add(g,geo,k)}
+function treadTex(kind){const c=document.createElement('canvas');c.width=128;c.height=256;const x=c.getContext('2d');
+x.fillStyle='#8a8a8a';x.fillRect(0,0,128,256);x.fillStyle='#4a4a4a';
+for(let i=0;i<4;i++){x.save();x.translate(i*32,0);x.beginPath();
+if(kind==='f'){x.fillRect(0,125,32,6);x.moveTo(3,92);x.lineTo(19,121);x.lineTo(25,121);x.lineTo(9,92);x.moveTo(3,164);x.lineTo(19,135);x.lineTo(25,135);x.lineTo(9,164)}
+else{x.moveTo(2,94);x.lineTo(20,128);x.lineTo(2,162);x.lineTo(9,162);x.lineTo(27,128);x.lineTo(9,94)}
+x.fill();x.restore()}
+x.fillStyle='#727272';for(const y of[38,46,210,218])x.fillRect(0,y,128,2);
+const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(26,1);return t}
+
+/* 載入的寫實零件（開放授權模型） */
+const gltf=new GLTFLoader();gltf.setMeshoptDecoder(MeshoptDecoder);
+function glbPart(id,url,place,recolor){gltf.load(url,r=>{const p=P[id],fb=p.g.userData.fallback||[];
+const old=new Set(fb.map(m=>m.material));for(const m of fb)p.g.remove(m);p.mats=p.mats.filter(m=>!old.has(m));
+r.scene.traverse(n=>{if(n.isMesh){n.castShadow=true;n.material=n.material.clone();if(recolor)recolor(n.material);p.mats.push(n.material)}});
+p.g.add(place(r.scene));paintHL()},undefined,()=>{})}
+
+{const g=part('frame');
+tube(g,at(ST,sd,-.035),at(HT,hd,-.012),.019,.017,'paint');
+tube(g,V(BB.x,BB.y),at(HB,hd,.02),.022,.026,'paint',.92);
+tube(g,V(BB.x,BB.y),at(ST,sd,.012),.0165,.0165,'paint');
+tube(g,at(HB,hd,-.014),at(HT,hd,.014),.023,.023,'paint',.95);
+cylZ(g,BB,.0235,.068,'paint');
+const dsh=new THREE.Shape();dsh.moveTo(-.022,-.02);dsh.lineTo(.03,-.012);dsh.lineTo(.03,.018);dsh.lineTo(-.01,.03);dsh.lineTo(-.026,.008);dsh.closePath();
+for(const s of[-1,1]){tube(g,V(BB.x-.015,BB.y,s*.028),V(RA.x+.018,RA.y,s*.062),.012,.009,'paint',.75);
+tube(g,V(ST.x+.012,ST.y-.075,s*.02),V(RA.x+.012,RA.y+.012,s*.062),.0095,.0085,'paint',.8);
+add(g,extr(dsh,.006),'paint').position.set(RA.x,RA.y,s*.064)}
+tube(g,L(BB,HB,.32),L(BB,HB,.78),.0226,.0266,'black',.97);
+box(g,V(RA.x+.004,RA.y-.03,.074),.016,.04,.006,'dark');
+box(g,V(RA.x+.17,RA.y+.012,-.045),.035,.022,.012,'paint');
+box(g,V(RA.x+.075,RA.y+.075,-.055),.034,.02,.008,'paint',.95);
+const dt=HB.clone().sub(BB).normalize(),n=V(-dt.y,dt.x);for(const t of[.36,.48]){const p=L(BB,HB,t).addScaledVector(n,.022);cyl(g,p,p.clone().addScaledVector(n,.006),.004,'silver',8)}
+for(const s of[-1,1]){const p=L(HB,BB,.13);box(g,V(p.x,p.y,s*.0265),.032,.011,.005,'black',Math.atan2(dt.y,dt.x))}box(g,V(BB.x+.015,BB.y-.024,0),.03,.004,.03,'black');
+for(const s of[-1,1]){cyl(g,L(at(ST,sd,-.035),at(HT,hd,-.012),.22).add(V(0,.008,s*.017)),L(at(ST,sd,-.035),at(HT,hd,-.012),.78).add(V(0,.008,s*.016)),.0024,'yellow',8);
+cyl(g,L(BB,HB,.34).addScaledVector(n,.012).add(V(0,0,s*.022)),L(BB,HB,.76).addScaledVector(n,.014).add(V(0,0,s*.024)),.0028,'yellow',8);}}
+
+{const g=part('fork');tube(g,at(HB,hd,-.02),at(HT,hd,.065),.0143,.0143,'silver');
+const cr=at(HB,hd,-.03);box(g,cr,.045,.032,.12,'paint');
+for(const s of[-1,1]){tube(g,V(cr.x+.004,cr.y-.012,s*.05),V(FA.x,FA.y+.012,s*.053),.0145,.0145,'paint',.75);box(g,V(FA.x,FA.y+.004,s*.054),.026,.03,.007,'paint')}
+box(g,V(FA.x-.055,FA.y+.04,-.058),.032,.022,.008,'paint',-.6);}
+
+{const g=part('headset');tube(g,HT,at(HT,hd,.012),.027,.027,'dark');tube(g,at(HB,hd,-.012),HB,.027,.027,'dark');
+for(let i=0;i<2;i++)tube(g,at(HT,hd,.013+i*.011),at(HT,hd,.022+i*.011),.0185,.0185,'dark');tube(g,at(HT,hd,.088),at(HT,hd,.094),.019,.019,'dark');}
+
+const BAR=V(.475,.93);
+{const g=part('stem');tube(g,at(HT,hd,.036),at(HT,hd,.086),.021,.021,'stem');tube(g,at(HT,hd,.061),BAR,.016,.016,'stem');cylZ(g,BAR,.02,.042,'stem');
+for(const r of[.62,-.62]){const m=box(g,V(BAR.x+.021,BAR.y,0),.006,.064,.012,'stem');m.rotation.x=r}
+for(const sy of[-1,1])for(const sz of[-1,1])cyl(g,V(BAR.x+.022,BAR.y+sy*.017,sz*.017),V(BAR.x+.028,BAR.y+sy*.017,sz*.017),.0035,'dark',8);
+for(const sy of[-1,1])cyl(g,at(HT,hd,.061).add(V(-.022,sy*.012,0)),at(HT,hd,.061).add(V(-.03,sy*.012,0)),.0035,'dark',8);}
+
+{const g=part('handlebar');cylZ(g,BAR,.0159,.1,'dark');
+for(const s of[-1,1]){tube(g,V(BAR.x,BAR.y,s*.05),V(BAR.x-.004,BAR.y,s*.12),.0111,.0111,'dark');tube(g,V(BAR.x-.004,BAR.y,s*.12),V(BAR.x-.016,BAR.y,s*.3),.0111,.0111,'dark')}}
+
+for(const [id,s] of[['gripL',-1],['gripR',1]]){const g=part(id);const a=V(BAR.x-.0075,BAR.y,s*.168),b=V(BAR.x-.016,BAR.y,s*.297);
+tube(g,a,b,.0158,.0158,'rubber');for(let i=1;i<9;i++){const p=L(a,b,i/9);const t=tor(g,p,.0158,.0022,'rubber',24);t.rotation.y=-s*.06}
+cyl(g,b,b.clone().add(V(0,0,s*.006)),.018,'black');cyl(g,L(a,b,-.02),a,.0175,'silver');}
+
+for(const [id,s] of[['leverL',-1],['leverR',1]]){const g=part(id);const z0=s*.15;
+cylZ(g,V(BAR.x-.004,BAR.y,z0),.0185,.024,'black');
+const body=add(g,new RoundedBoxGeometry(.05,.034,.046,3,.008),'black');body.position.set(BAR.x+.01,BAR.y-.022,z0);
+box(g,V(BAR.x+.005,BAR.y-.004,z0),.028,.004,.02,'silver');
+add(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(BAR.x+.032,BAR.y-.014,z0),V(BAR.x+.052,BAR.y-.01,z0+s*.03),V(BAR.x+.058,BAR.y-.007,z0+s*.07),V(BAR.x+.052,BAR.y-.004,z0+s*.112)]),24,.0055,8,false),'silver');
+box(g,V(BAR.x-.012,BAR.y-.042,z0+s*.008),.034,.009,.016,'black',-.7);box(g,V(BAR.x+.028,BAR.y-.044,z0+s*.012),.024,.008,.014,'dark',.5);
+cyl(g,V(BAR.x+.024,BAR.y-.02,z0-s*.022),V(BAR.x+.024,BAR.y-.02,z0-s*.038),.0055,'silver',10);}
+
+{const g=part('seatpost');tube(g,at(ST,sd,-.09),at(ST,sd,.15),.0136,.0136,'silver');box(g,at(ST,sd,.155),.07,.016,.034,'dark');cyl(g,at(ST,sd,.155).add(V(0,.008,0)),at(ST,sd,.155).add(V(0,.018,0)),.004,'silver',8);}
+const SP=at(ST,sd,.165);
+{const g=part('saddle');
+const a=add(g,new THREE.SphereGeometry(1,40,20),'saddle');a.scale.set(.125,.042,.105);a.position.copy(SP).add(V(-.035,.045));
+const b=add(g,new THREE.SphereGeometry(1,28,14),'saddle');b.scale.set(.1,.034,.048);b.position.copy(SP).add(V(.07,.04));
+const u=add(g,new THREE.SphereGeometry(1,28,14),'black');u.scale.set(.115,.014,.092);u.position.copy(SP).add(V(-.03,.014));
+for(const s of[-1,1]){cyl(g,V(SP.x-.11,SP.y+.012,s*.022),V(SP.x+.1,SP.y+.016,s*.022),.0035,'steel',8);}
+box(g,V(SP.x-.13,SP.y+.04,0),.006,.02,.07,'acc');}
+{const g=part('seatClamp');const t=tor(g,ST,.0185,.0048,'dark',32);t.quaternion.setFromUnitVectors(Zax,sd);
+cyl(g,V(ST.x+.01,ST.y-.004,.03),V(ST.x+.01,ST.y-.004,.05),.006,'dark',12);cyl(g,V(ST.x+.01,ST.y-.004,-.03),V(ST.x+.01,ST.y-.004,-.042),.006,'silver',6);}
+
+{const g=part('bb');cylZ(g,BB,.018,.112,'dark');cylZ(g,BB,.0075,.15,'steel');for(const s of[-1,1])cylZ(g,V(BB.x,BB.y,s*.037),.022,.007,'dark',12);}
+
+const CR=.17,ca=-35*DEG;const PR=V(BB.x+CR*Math.cos(ca),BB.y+CR*Math.sin(ca)),PL=V(BB.x-CR*Math.cos(ca),BB.y-CR*Math.sin(ca));
+function armShape(){const s=new THREE.Shape();s.moveTo(0,-.019);s.lineTo(CR,-.0115);s.absarc(CR,0,.0115,-Math.PI/2,Math.PI/2,false);s.lineTo(0,.019);s.absarc(0,0,.019,Math.PI/2,Math.PI*1.5,false);return s}
+{const g=part('crank');const arm=add(g,extr(armShape(),.014),'black');arm.position.set(BB.x,BB.y,.095);arm.rotation.z=ca;
+[[48,.074,.075],[38,.065,.054],[28,.056,.037]].forEach(([n,z,hr])=>{add(g,extr(gearShape(n,pitchR(n),.0055,hr),.0022,8),'black').position.set(BB.x,BB.y,z)});
+for(let i=0;i<5;i++){const a=i/5*Math.PI*2+ca;const m=box(g,V(BB.x+.048*Math.cos(a),BB.y+.048*Math.sin(a),.07),.062,.014,.006,'black',a);cylZ(g,V(BB.x+.079*Math.cos(a),BB.y+.079*Math.sin(a),.068),.004,.016,'silver',8)}
+const gs=circ(.122);gs.holes.push(circ(.108,true));add(g,extr(gs,.005,64),'black').position.set(BB.x,BB.y,.083);
+for(let i=0;i<5;i++){const a=i/5*Math.PI*2+.6;box(g,V(BB.x+.1*Math.cos(a),BB.y+.1*Math.sin(a),.08),.026,.01,.004,'black',a)}
+cylZ(g,V(BB.x,BB.y,.103),.012,.006,'black');cylZ(g,V(BB.x,BB.y,.107),.0065,.004,'steel',6);}
+{const g=part('crankL');const arm=add(g,extr(armShape(),.014),'black');arm.position.set(BB.x,BB.y,-.095);arm.rotation.z=ca+Math.PI;cylZ(g,V(BB.x,BB.y,-.104),.012,.006,'black');}
+for(const [id,s,p,url] of[['pedalR',1,PR,'models/pedal_r.json'],['pedalL',-1,PL,'models/pedal_l.json']]){const g=part(id);cylZ(g,V(p.x,p.y,s*.106),.006,.03,'steel');
+g.userData.fallback=[box(g,V(p.x,p.y,s*.163),.098,.018,.11,'black')];
+glbPart(id,url,o=>{o.position.set(p.x,p.y,s*.163);return o},m=>{if(m.name==='Rahmen'){m.color.setHex(0xb9bcc0);m.metalness=.85;m.roughness=.32}})}
+
+/* 傳動：動態鏈條路徑、後變導輪、前後變速器 */
+const F_TEETH=[28,38,48],F_Z=[.056,.065,.074];
+const R_TEETH=[32,28,24,21,18,16,14,12],R_Z=R_TEETH.map((_,i)=>.072-(7-i)*.0048);
+const UPc=V(RA.x-.005,RA.y-.06),LPc=V(RA.x+.042,RA.y-.13),PRr=pitchR(13),PRl=pitchR(15);
+const MAX_LINKS=144;
+let chainPlates,chainRol;
+{const g=part('chain');const mat=mk('chain');P.chain.mats.push(mat);
+chainPlates=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat,MAX_LINKS*2);
+chainRol=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,10),mat,MAX_LINKS);
+for(const im of[chainPlates,chainRol]){im.castShadow=true;g.add(im)}}
+function updateChain(fi,ri,phase=0,cageAng=0){
+  const z0=F_Z[fi],z1=R_Z[ri],RR=pitchR(F_TEETH[fi]),RC=pitchR(R_TEETH[ri]),pts=[];
+  const lpX=UPc.x+(LPc.x-UPc.x)*Math.cos(cageAng)-(LPc.y-UPc.y)*Math.sin(cageAng);
+  const lpY=UPc.y+(LPc.x-UPc.x)*Math.sin(cageAng)+(LPc.y-UPc.y)*Math.cos(cageAng);
+  const lp=V(lpX,lpY);
+  const arc=(c,r,a0,a1,z)=>{const n=Math.max(4,Math.ceil(Math.abs(a1-a0)/.06));for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n;pts.push(V(c.x+r*Math.cos(a),c.y+r*Math.sin(a),z))}};
+  arc(RA,RC,90*DEG,270*DEG,z1);arc(UPc,PRr,0,-35*DEG,z1);arc(lp,PRl,180*DEG,270*DEG,z1);arc(BB,RR,-90*DEG,90*DEG,z0);
+  const cum=[0];for(let i=0;i<pts.length;i++)cum.push(cum[i]+pts[i].distanceTo(pts[(i+1)%pts.length]));
+  const total=cum[pts.length],N=Math.min(MAX_LINKS,Math.round(total/.0127/2)*2),pitch=total/N;
+  const pAt=s=>{const sm=((s%total)+total)%total;let i=0;while(i+1<pts.length&&cum[i+1]<sm)i++;const span=Math.max(1e-6,cum[i+1]-cum[i]);return pts[i].clone().lerp(pts[(i+1)%pts.length],(sm-cum[i])/span)};
+  const Q=[];for(let i=0;i<N;i++)Q.push(pAt(i*pitch+phase));
+  const o=new THREE.Object3D();let k=0;
+  for(let i=0;i<N;i++){const a=Q[i],b=Q[(i+1)%N],m=a.clone().lerp(b,.5),ang=Math.atan2(b.y-a.y,b.x-a.x),w=i%2?.0043:.0029;
+  for(const s of[-1,1]){o.position.set(m.x,m.y,m.z+s*w);o.rotation.set(0,0,ang);o.scale.set(.0172,.0078,.0009);o.updateMatrix();chainPlates.setMatrixAt(k++,o.matrix)}
+  o.position.copy(a);o.rotation.set(Math.PI/2,0,0);o.scale.set(.0037,.0098,.0037);o.updateMatrix();chainRol.setMatrixAt(i,o.matrix)}
+  chainPlates.count=N*2;chainRol.count=N;
+  chainPlates.instanceMatrix.needsUpdate=true;chainRol.instanceMatrix.needsUpdate=true;
+}
+updateChain(1,4,0,0);
+
+let fdCage;
+{const g=part('fd');const cpt=at(BB,sd,.2);const band=tor(g,cpt,.0185,.0042,'dark',24);band.quaternion.setFromUnitVectors(Zax,sd);
+const sh=new THREE.Shape(),a0=82*DEG,a1=128*DEG;sh.absarc(0,0,.127,a0,a1,false);sh.absarc(0,0,.104,a1,a0,true);sh.closePath();
+fdCage=new THREE.Group();fdCage.userData.id='fd';g.add(fdCage);
+for(const z of[.086,.058]){add(fdCage,extr(sh,.0015,16),'silver').position.set(BB.x,BB.y,z)}
+const lk=V(BB.x+.115*Math.cos(118*DEG),BB.y+.115*Math.sin(118*DEG));box(fdCage,V(lk.x,lk.y+.02,.072),.02,.03,.03,'dark',.3);
+cyl(g,V(cpt.x+.012,cpt.y-.004,.02),V(lk.x,lk.y+.03,.065),.0045,'dark',8);cyl(g,V(cpt.x+.02,cpt.y-.03,.03),V(lk.x+.01,lk.y+.01,.07),.0035,'dark',8);}
+
+let rdShift,rdCage,rdUpPulley,rdLoPulley;
+{const g=part('rd');
+cylZ(g,V(RA.x-.002,RA.y-.02,.08),.008,.012,'dark',14);
+const bd=add(g,new RoundedBoxGeometry(.055,.032,.028,3,.007),'dark');bd.position.set(RA.x-.03,RA.y-.034,.088);bd.rotation.z=-.55;
+const cv=add(g,new RoundedBoxGeometry(.04,.02,.004,2,.002),'silver');cv.position.set(RA.x-.032,RA.y-.034,.103);cv.rotation.z=-.55;
+cylZ(g,V(RA.x-.025,RA.y-.024,.099),.0022,.006,'silver',8);cylZ(g,V(RA.x-.033,RA.y-.028,.099),.0022,.006,'silver',8);
+box(g,V(RA.x-.026,RA.y-.056,.08),.012,.042,.018,'dark',.35);
+rdShift=new THREE.Group();rdShift.userData.id='rd';g.add(rdShift);
+cylZ(rdShift,V(UPc.x,UPc.y,.072),.012,.014,'dark',16);
+rdCage=new THREE.Group();rdCage.userData.id='rd';rdCage.position.set(UPc.x,UPc.y,0);rdShift.add(rdCage);
+const dx=LPc.x-UPc.x,dy=LPc.y-UPc.y,ang=Math.atan2(dy,dx),len=Math.hypot(dx,dy),w=.027,cs=new THREE.Shape();
+cs.absarc(0,0,w,Math.PI/2,Math.PI*1.5,false);cs.lineTo(len,-w*.9);cs.absarc(len,0,w*.9,-Math.PI/2,Math.PI/2,false);cs.closePath();
+for(const z of[.068,.047]){const m=add(rdCage,extr(cs,.0018,16),'dark');m.position.set(0,0,z);m.rotation.z=ang}
+rdUpPulley=add(rdCage,extr(gearShape(13,pitchR(13),.004,.004),.005,6),'black');rdUpPulley.position.set(0,0,.0575);
+cylZ(rdCage,V(0,0,.0575),.0055,.024,'silver',10);
+rdLoPulley=add(rdCage,extr(gearShape(15,pitchR(15),.004,.004),.005,6),'black');rdLoPulley.position.set(dx,dy,.0575);
+cylZ(rdCage,V(dx,dy,.0575),.0055,.024,'silver',10);
+cyl(g,V(RA.x-.05,RA.y-.04,.094),V(RA.x-.068,RA.y-.03,.1),.0022,'silver',8);}
+
+{const g=part('cassette');[12,14,16,18,21,24,28,32].forEach((n,i)=>{const m=add(g,extr(gearShape(n,pitchR(n),.0052,.0175),.0018,6),'steel');m.position.set(RA.x,RA.y,.072-i*.0048);if(i%2)m.material.color.setHex(0x8f9398)});
+cylZ(g,V(RA.x,RA.y,.054),.0175,.04,'dark');cylZ(g,V(RA.x,RA.y,.0745),.016,.003,'silver');}
+
+/* 輪組 */
+function wheel(id,c,len,ns,hid){const g=part(id),hg=part(hid);
+lathe(g,[[.297,-.0085],[.297,.0085],[.3165,.0108],[.3185,.0098],[.3125,.0052],[.3125,-.0052],[.3185,-.0098],[.3165,-.0108],[.297,-.0085]],'rim').position.set(c.x,c.y,0);
+const h=len/2,f=len*.36;
+lathe(hg,[[.0045,-h-.003],[.012,-h],[.012,-f-.006],[.031,-f-.002],[.031,-f+.002],[.016,-f+.006],[.0145,0],[.016,f-.006],[.031,f-.002],[.031,f+.002],[.012,f+.006],[.012,h],[.0045,h+.003]],'hub',48).position.set(c.x,c.y,0);
+const mat=mk('steel');P[id].mats.push(mat);const im=new THREE.InstancedMesh(new THREE.CylinderGeometry(.001,.001,1,5),mat,ns),nip=new THREE.InstancedMesh(new THREE.CylinderGeometry(.0022,.0022,.012,6),mat,ns);
+const o=new THREE.Object3D(),dir=new THREE.Vector3();
+for(let i=0;i<ns;i++){const a=i/ns*Math.PI*2,s=i%2?1:-1,b=a+(i%4<2?.42:-.42);
+const hp=V(c.x+.028*Math.cos(b),c.y+.028*Math.sin(b),s*f),rp=V(c.x+.298*Math.cos(a),c.y+.298*Math.sin(a),s*.002);
+dir.subVectors(rp,hp);const l=dir.length();dir.normalize();o.position.copy(hp).addScaledVector(dir,l/2);o.quaternion.setFromUnitVectors(UP,dir);o.scale.set(1,l,1);o.updateMatrix();im.setMatrixAt(i,o.matrix);
+o.position.copy(rp).addScaledVector(dir,-.004);o.scale.set(1,1,1);o.updateMatrix();nip.setMatrixAt(i,o.matrix)}
+for(const x of[im,nip]){x.castShadow=true;g.add(x)}}
+wheel('frontWheel',FA,.1,32,'frontHub');wheel('rearWheel',RA,.135,36,'rearHub');
+for(const [id,c,kind] of[['frontTire',FA,'f'],['rearTire',RA,'r']]){const g=part(id);const pts=[];
+for(let i=0;i<=40;i++){const t=Math.PI-i/40*Math.PI*2;pts.push(new THREE.Vector2(.327+.016*Math.cos(t),.0162*Math.sin(t)))}
+const geo=new THREE.LatheGeometry(pts,180);geo.rotateX(Math.PI/2);
+const m=new THREE.MeshStandardMaterial({color:0x1d1e20,roughness:.9,metalness:0,bumpMap:treadTex(kind),bumpScale:3});
+const me=new THREE.Mesh(geo,m);me.castShadow=true;me.position.set(c.x,c.y,0);g.add(me);P[id].mats.push(m);}
+for(const [id,c] of[['frontTube',FA],['rearTube',RA]]){const g=part(id);tor(g,c,.3185,.0098,'tube',96);cyl(g,V(c.x,c.y-.31),V(c.x,c.y-.265),.003,'steel',8);cyl(g,V(c.x,c.y-.29),V(c.x,c.y-.285),.0045,'silver',8)}
+for(const [id,c,len] of[['frontQR',FA,.1],['rearQR',RA,.135]]){const g=part(id);cylZ(g,c,.0035,len+.05,'steel',10);
+const lv=new THREE.Shape();lv.moveTo(0,-.006);lv.lineTo(.07,-.004);lv.absarc(.07,0,.004,-Math.PI/2,Math.PI/2,false);lv.lineTo(0,.007);lv.absarc(0,0,.007,Math.PI/2,Math.PI*1.5,false);
+const m=add(g,extr(lv,.008),'silver');m.position.set(c.x,c.y,-(len/2+.03));m.rotation.z=155*DEG;
+cylZ(g,V(c.x,c.y,-(len/2+.022)),.011,.012,'silver',16);cylZ(g,V(c.x,c.y,len/2+.022),.0095,.012,'black',12);}
+
+/* 煞車 */
+for(const [id,c] of[['frontRotor',FA],['rearRotor',RA]]){const g=part(id);const s=circ(.08);s.holes.push(circ(.056,true));
+for(let i=0;i<24;i++){const a=i/24*Math.PI*2,b=a+Math.PI/24;const h1=new THREE.Path();h1.absarc(.0665*Math.cos(a),.0665*Math.sin(a),.0026,0,Math.PI*2,true);s.holes.push(h1);
+const h2=new THREE.Path();h2.absarc(.0735*Math.cos(b),.0735*Math.sin(b),.0021,0,Math.PI*2,true);s.holes.push(h2)}
+add(g,extr(s,.0018,48),'steel').position.set(c.x,c.y,-.046);
+const cs=circ(.027);cs.holes.push(circ(.0135,true));add(g,extr(cs,.002,32),'steel').position.set(c.x,c.y,-.046);
+for(let i=0;i<6;i++){const a=i/6*Math.PI*2;box(g,V(c.x+.041*Math.cos(a+.2),c.y+.041*Math.sin(a+.2),-.046),.036,.009,.0018,'steel',a+.4);
+cylZ(g,V(c.x+.022*Math.cos(a),c.y+.022*Math.sin(a),-.0485),.0032,.004,'dark',8)}}
+for(const [id,c,deg] of[['frontCaliper',FA,150],['rearCaliper',RA,60]]){const g=part(id);const a=deg*DEG;
+g.userData.fallback=[box(g,V(c.x+.07*Math.cos(a),c.y+.07*Math.sin(a),-.05),.058,.032,.032,'dark',a+Math.PI/2)];
+const ap=V(c.x+.088*Math.cos(a-.25),c.y+.088*Math.sin(a-.25),-.074);box(g,ap,.032,.008,.006,'silver',a-.25);cylZ(g,ap,.005,.008,'dark',10);
+glbPart(id,'models/caliper.json',o=>{const w=new THREE.Group(),r=59*DEG;o.position.set(-.022*Math.cos(r),-.022*Math.sin(r),0);w.add(o);w.rotation.z=a-r;w.position.set(c.x,c.y,-.046);return w})}
+
+/* 配件 */
+function arcM(g,c,R,t,a0,a1,k,w){const m=add(g,new THREE.TorusGeometry(R,t,8,64,(a1-a0)*DEG),k);m.position.copy(c);m.rotation.z=a0*DEG;m.scale.z=w;return m}
+{const g=part('fenderF');arcM(g,FA,.378,.01,55,150,'black',3);for(const s of[-1,1])cyl(g,V(FA.x+.005,FA.y+.01,s*.055),V(FA.x-.2,FA.y+.3,s*.04),.003,'steel',6);}
+{const g=part('fenderR');arcM(g,RA,.378,.01,35,165,'black',3.2);arcM(g,RA,.389,.004,40,160,'yellow',2.2);cyl(g,V(ST.x-.02,ST.y+.03,0),V(RA.x+.23,RA.y+.29,0),.008,'black');}
+{const g=part('kickstand');const a=V(RA.x+.17,RA.y+.0,-.058),b=V(RA.x+.1,.016,-.17);box(g,V(a.x,a.y,a.z),.05,.03,.02,'black');tube(g,a,b,.011,.008,'black',.8);box(g,b,.05,.01,.026,'black');}
+{const g=part('cage');const dt=HB.clone().sub(BB).normalize(),n=V(-dt.y,dt.x),c=L(BB,HB,.42).addScaledVector(n,.04);
+const W=(pts)=>add(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),40,.0028,6,false),'black');
+for(const s of[-1,1])W([c.clone().addScaledVector(dt,-.075).addScaledVector(n,-.01),c.clone().addScaledVector(dt,-.07).add(V(0,0,s*.034)),c.clone().addScaledVector(dt,.05).addScaledVector(n,.02).add(V(0,0,s*.036)),c.clone().addScaledVector(dt,.075).addScaledVector(n,.045).add(V(0,0,s*.01))]);
+const m=box(g,c.clone().addScaledVector(n,-.018),.12,.006,.02,'black',Math.atan2(dt.y,dt.x));}
+{const g=part('phone');cyl(g,V(BAR.x,BAR.y,-.09),V(BAR.x,BAR.y+.05,-.09),.01,'black');const ph=add(g,new RoundedBoxGeometry(.11,.02,.085,2,.006),'black');ph.position.set(BAR.x,BAR.y+.07,-.09);box(g,V(BAR.x+.05,BAR.y+.085,-.09),.012,.03,.085,'black');box(g,V(BAR.x-.05,BAR.y+.085,-.09),.012,.03,.085,'black');}
+{const g=part('light');const lb=add(g,new RoundedBoxGeometry(.11,.032,.036,2,.006),'dark');lb.position.set(BAR.x+.035,BAR.y+.026,.135);box(g,V(BAR.x+.09,BAR.y+.026,.135),.002,.022,.028,'acc');cylZ(g,V(BAR.x,BAR.y,.135),.014,.02,'black');}
+{const g=part('bell');cyl(g,V(BAR.x,BAR.y+.006,-.155),V(BAR.x,BAR.y+.03,-.155),.02,'alu');cylZ(g,V(BAR.x,BAR.y,-.155),.013,.016,'black');cyl(g,V(BAR.x-.02,BAR.y+.02,-.155),V(BAR.x-.03,BAR.y+.03,-.155),.004,'black',8);}
+
+/* 線管 */
+{const g=part('cables');const H=(pts,r=.0028)=>add(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),90,r,6,false),'housing');
+const dt=HB.clone().sub(BB).normalize(),nd=V(dt.y,-dt.x).multiplyScalar(.026),tt=HT.clone().sub(ST).normalize(),nt=V(tt.y,-tt.x).multiplyScalar(.022);
+H([V(BAR.x+.02,BAR.y-.026,-.172),V(BAR.x+.09,BAR.y-.09,-.16),V(.48,.74,-.085),V(.46,.6,-.064),V(.49,.48,-.064),V(FA.x-.08,FA.y+.1,-.07),V(FA.x-.07,FA.y+.065,-.074)]);
+H([V(BAR.x+.02,BAR.y-.026,.172),V(BAR.x+.07,BAR.y-.1,.14),V(.37,.8,.03),L(HT,ST,.25).add(nt).add(V(0,0,-.01)),L(HT,ST,.85).add(nt).add(V(0,0,-.01)),V(ST.x+.02,ST.y-.1,-.03),V(RA.x+.12,RA.y+.17,-.058),V(RA.x+.075,RA.y+.105,-.074)]);
+const port=s=>L(HB,BB,.13).add(V(0,0,s*.027)),ex=s=>V(BB.x+.015,BB.y-.026,s*.012);
+const G=(pts,r)=>{const m=add(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),60,r,6,false),'housing');m.material.transparent=true;m.material.opacity=.35;m.material.userData.ghost=true;m.castShadow=false;return m};
+H([V(BAR.x-.01,BAR.y-.032,.185),V(BAR.x+.05,BAR.y-.12,.15),V(.45,.69,.06),port(1).add(V(.01,.02,.012)),port(1)],.0025);
+G([port(1),L(HB,BB,.22).add(V(0,0,.008)),L(HB,BB,.9).add(V(0,0,.008)),ex(1)],.0016);
+H([ex(1),V(BB.x-.05,BB.y-.03,.034),V(RA.x+.16,RA.y-.012,.06),V(RA.x+.03,RA.y+.004,.082),V(RA.x-.065,RA.y-.01,.1),V(RA.x-.068,RA.y-.03,.1)],.0025);
+H([V(BAR.x-.01,BAR.y-.032,-.185),V(BAR.x+.05,BAR.y-.12,-.15),V(.45,.69,-.06),port(-1).add(V(.01,.02,-.012)),port(-1)],.0018);
+G([port(-1),L(HB,BB,.22).add(V(0,0,-.008)),L(HB,BB,.9).add(V(0,0,-.008)),ex(-1)],.0014);
+H([ex(-1),V(BB.x-.03,BB.y-.034,0),V(BB.x-.045,BB.y+.05,.03),V(BB.x-.045,BB.y+.13,.062)],.0012);}
+
+/* ---------- 互動狀態 ---------- */
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let mode='explode',ex=0,step=0,isolate=false;
+let frontGear=1,rearGear=4,ridePlaying=!reduce,rideRpm=75,rideBrake=false,crankAngle=0,wheelAngle=0,wheelOmega=0,chainPhase=0,chainDirty=false,lastLoopT=performance.now();
+const RIDE_POS=new THREE.Vector3(.15,.56,1.35),RIDE_T=new THREE.Vector3(-.3,.31,.06);
+function targetOf(p){if(mode==='ride')return new THREE.Vector3();if(mode==='explode')return p.v.clone().multiplyScalar(ex);
+let src=null;for(let i=1;i<=step;i++){const s=STEPS[i].m[p.id];if(s)src=s}
+return src?(src==='own'?p.v.clone():P[src].v.clone()):new THREE.Vector3()}
+
+function paintHL(){for(const p of Object.values(P)){const on=p.id===curId,dim=isolate&&curId&&!on;
+for(const m of p.mats){if(m.emissive){m.emissive.setHex(on?0xff4f00:0);m.emissiveIntensity=on?.45:0}
+const gh=!!(m.userData&&m.userData.ghost),tr=!!dim||gh;if(m.transparent!==tr){m.transparent=tr;m.needsUpdate=true}m.opacity=dim?(gh?.06:.12):(gh?.35:1);m.depthWrite=!tr}}}
+
+const PH={frame:'frame',fork:'fork',headset:'headset',stem:'stem',handlebar:'handlebar',gripL:'gripL',gripR:'gripR',leverL:'leverL',leverR:'leverR',seatpost:'seatClamp',saddle:'saddle',seatClamp:'seatClamp',bb:'crank',crank:'crank',pedalR:'pedal',pedalL:'pedal',chain:'chain',fd:'fd',rd:'rd',cassette:'cassette',frontWheel:'frontWheel',rearWheel:'rearWheel',frontHub:'frontCaliper',rearHub:'rearCaliper',frontTire:'tire',rearTire:'rearWheel',frontQR:'frontCaliper',rearQR:'rearCaliper',frontRotor:'frontCaliper',rearRotor:'rearCaliper',frontCaliper:'frontCaliper',rearCaliper:'rearCaliper',fenderF:'fenderF',fenderR:'fenderR',kickstand:'kickstand',cage:'cage',phone:'phone',light:'light',bell:'bell',cables:'handlebar'};
+const photo=(f,cap)=>`<figure class="ph"><img src="photos/${f}.jpg" alt="${esc(cap)}" loading="lazy"><figcaption>${esc(cap)}</figcaption></figure>`;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function renderInfo(){const el=$('info');
+if(!curId){el.innerHTML=`<h2>認識你的車</h2>${photo('frame','你的 Trinx Free 2.0')}<p style="margin-top:8px">點車上的任何零件，或下方清單，就會顯示它的功能、怎麼檢查、壞了怎麼修、需要什麼工具。</p>
+<dl class="spec"><dt>車架</dt><dd>銀灰色鋁合金</dd><dt>輪徑</dt><dd>700C</dd><dt>變速</dt><dd>Shimano 3 × 8 ＝ 24 段</dd><dt>後變</dt><dd>Shimano Altus RD-M310</dd><dt>飛輪</dt><dd>Shimano CS-HG200-8，12–32T（HG 塔基）</dd><dt>大盤</dt><dd>48T 三盤（中、小盤約 38/28T，推估）</dd><dt>曲柄</dt><dd>方孔三盤＋護盤</dd><dt>變把</dt><dd>Shimano 煞變二合一</dd><dt>煞車</dt><dd>機械式碟煞</dd><dt>輪胎</dt><dd>700x32C，前 CST Ciudad／後 CST City Parkour</dd><dt>配件</dt><dd>擋泥板、側腳架、水壺架、手機架、前燈、車鈴</dd></dl>
+<p class="note">已對照你的照片調整。模型是示意，比例不一定完全一樣。扭力值是常見參考值，以零件上的標示優先。</p><p class="note">卡鉗與踏板的 3D 外形取自開放授權模型 <a href="https://github.com/KhronosGroup/glTF-Sample-Models">Carbon Frame Bike</a>（Robert Schweier、prefrontal cortex，<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>），已裁切、簡化。</p>`;return}
+const p=P[curId],i=INFO[p.info];
+el.innerHTML=`<h2>${esc(p.name)}<span class="chip">${esc(i.sys)}</span></h2><div class="en">${esc(i.en)}</div>${PH[curId]?photo(PH[curId],'你車上的'+p.name+'（實拍）'):''}
+<h4>它做什麼</h4><p>${esc(i.fn)}</p><h4>怎麼檢查</h4><p>${esc(i.chk)}</p><h4>常見問題怎麼處理</h4><p>${esc(i.fix)}</p><h4>需要的工具</h4><p>${esc(i.tool)}</p>
+${i.tq?`<div class="tq">鎖緊：${esc(i.tq)}</div>`:''}
+<div class="acts">${(curId==='crank'||curId==='crankL')?'<button class="btn pri" type="button" id="toProj">換牙盤計畫</button>':''}${DMAP[curId]?`<button class="btn pri" type="button" id="toInner">拆開看${ASM[DMAP[curId]].name}內部</button>`:''}<button class="btn" type="button" id="focusBtn">拉近看</button><button class="btn${isolate?' pri':''}" type="button" id="iso">${isolate?'顯示全部零件':'只看這個零件'}</button><button class="btn" type="button" id="clr">取消選取</button></div>`;
+if($('toInner'))$('toInner').onclick=()=>openInner(DMAP[curId]);if($('toProj'))$('toProj').onclick=()=>{setView('parts');$('projCrank').scrollIntoView({block:'start'})};$('focusBtn').onclick=()=>focusPart(curId);$('iso').onclick=()=>{isolate=!isolate;paintHL();renderInfo()};$('clr').onclick=()=>select(null)}
+
+function renderMainList(){$('list').innerHTML=GROUPS.map(([t,ids])=>`<h3>${t}</h3><div class="pl">${ids.map(id=>`<button type="button" data-id="${id}" aria-current="${id===curId}">${DEF[id][0]}</button>`).join('')}</div>`).join('')}
+renderMainList();
+$('list').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)select(b.dataset.id===curId?null:b.dataset.id,true)});
+
+let pan=null,camGoal=null;const EX_POS=new THREE.Vector3(2.6,2.1,5.5),EX_T=new THREE.Vector3(0,.6,0);
+function flyTo(p,t){camGoal={p:p.clone(),t:t.clone()};pan=null}
+function focusPart(id){if(!id||!P[id])return;const pp=P[id];const c=new THREE.Box3().setFromObject(pp.g).getCenter(new THREE.Vector3()).sub(pp.g.position).add(targetOf(pp));const sd_=c.z<-.03?-1:1;flyTo(c.clone().add(new THREE.Vector3(.45,.32,sd_*.95)),c)}
+function select(id,focus){curId=id;if(!id)isolate=false;paintHL();renderInfo();
+for(const b of $('list').querySelectorAll('button'))b.setAttribute('aria-current',b.dataset.id===id);
+$('badge').style.display=id?'block':'none';if(id)$('badgeName').textContent=P[id].name;
+if(id&&focus){const p=P[id];const c=new THREE.Box3().setFromObject(p.g).getCenter(new THREE.Vector3()).sub(p.g.position).add(targetOf(p));pan=c.sub(controls.target)}}
+
+/* 模式切換與傳動模擬 */
+function rotateAroundZ(p,pivot,theta){
+  const c=Math.cos(theta),s=Math.sin(theta);
+  p.g.rotation.z=theta;
+  p.g.position.set(pivot.x-(pivot.x*c-pivot.y*s),pivot.y-(pivot.x*s+pivot.y*c),0);
+}
+function resetRideTransforms(){
+  crankAngle=0;wheelAngle=0;wheelOmega=0;chainPhase=0;rideBrake=false;
+  $('rideBrake').setAttribute('aria-pressed','false');$('rideBrake').textContent='拉煞車';
+  for(const id of['crank','crankL','pedalR','pedalL','cassette','rearWheel','rearTire','rearTube','rearRotor','frontWheel','frontTire','frontTube','frontRotor']){
+    P[id].g.rotation.z=0;P[id].cur.set(0,0,0);P[id].g.position.set(0,0,0);
+  }
+  fdCage.position.z=0;rdShift.position.z=0;rdCage.rotation.z=0;
+  rdUpPulley.rotation.z=0;rdLoPulley.rotation.z=0;
+  updateChain(1,4,0,0);
+  paintHL();
+}
+function updateRideUI(){
+  const fT=F_TEETH[frontGear],rT=R_TEETH[rearGear],ratio=fT/rT,dev=ratio*2.155;
+  const spd=rideBrake?0:(ridePlaying?dev*rideRpm*60/1000:0);
+  $('fGear').innerHTML=F_TEETH.map((t,i)=>`<button type="button" data-fg="${i}" aria-pressed="${i===frontGear}">${i+1} (${t}T)</button>`).join('');
+  $('rGear').innerHTML=R_TEETH.map((t,i)=>`<button type="button" data-rg="${i}" aria-pressed="${i===rearGear}">${i+1} (${t}T)</button>`).join('');
+  $('rideRpmVal').textContent=rideRpm;
+  $('ridePlay').textContent=ridePlaying?'暫停踩踏':'繼續踩踏';
+  $('rideBrake').setAttribute('aria-pressed',rideBrake?'true':'false');
+  $('rideBrake').textContent=rideBrake?'放開煞車':'拉煞車';
+  $('rideStats').innerHTML=`<span>檔位 <b>${frontGear+1} × ${rearGear+1}</b>（${fT}T / ${rT}T）</span><span>齒比 <b>${ratio.toFixed(2)}</b></span><span>踩一圈前進 <b>${dev.toFixed(2)} m</b></span><span>估計時速 <b>${spd.toFixed(1)} km/h</b>${rideBrake?'（煞車中）':''}</span>`;
+  const cross=(frontGear===0&&rearGear>=6)||(frontGear===2&&rearGear<=1);
+  $('crossWarn').hidden=!cross;
+  if(cross){
+    $('crossWarn').innerHTML=frontGear===0
+      ?'<b>交叉鏈條提示：</b>前小盤配後最小飛輪會讓鏈條斜度過大，容易磨耗鏈條與導輪。建議前改中盤（2 速 38T）配後 5–7 速。'
+      :'<b>交叉鏈條提示：</b>前大盤配後最大飛輪會讓鏈條斜度過大、前變容易摩擦異音。爬坡建議改前中盤（2 速 38T）配後 1–4 速。';
+  }
+}
+function setRideGear(fi,ri){
+  frontGear=Math.max(0,Math.min(2,fi));rearGear=Math.max(0,Math.min(7,ri));
+  chainDirty=true;updateRideUI();
+}
+function setMode(m){const was=mode;mode=m;
+$('mExplode').setAttribute('aria-pressed',m==='explode');$('mStep').setAttribute('aria-pressed',m==='step');$('mInner').setAttribute('aria-pressed',m==='inner');$('mRide').setAttribute('aria-pressed',m==='ride');
+$('explodeUI').hidden=m!=='explode';$('stepUI').hidden=m!=='step';$('innerUI').hidden=m!=='inner';$('rideUI').hidden=m!=='ride';
+$('modeHint').textContent={explode:'一次看全部零件散開的樣子',step:'照修車順序一步一步拆',inner:'看花鼓、中軸、碗組裡面的小零件',ride:'即時模擬 3×8 變速、鏈條路徑與卡鉗煞車'}[m];
+controls.enabled=m!=='inner';dctl.enabled=m==='inner';
+if(was==='ride'&&m!=='ride')resetRideTransforms();
+if(m==='step')setStep(step);
+if(m==='ride'){lastLoopT=performance.now();chainDirty=true;updateRideUI();if(was!=='ride')flyTo(RIDE_POS,RIDE_T)}
+if(m==='inner'&&was!=='inner'){select(null);showAsm(curAsm)}
+if(m!=='inner'&&was==='inner'){dSel=null;renderMainList();renderInfo();$('badge').style.display='none'}}
+function setStep(n){step=Math.max(0,Math.min(STEPS.length-1,n));$('st').value=step;$('stT').textContent=STEPS[step].t;$('stD').textContent=STEPS[step].d;
+$('prev').disabled=step===0;$('next').disabled=step===STEPS.length-1}
+$('mExplode').onclick=()=>{setMode('explode');flyTo(ex>.4?EX_POS:HOME_POS,ex>.4?EX_T:HOME_T)};$('mStep').onclick=()=>{setMode('step');flyTo(EX_POS,EX_T)};$('mInner').onclick=()=>setMode('inner');$('mRide').onclick=()=>setMode('ride');
+$('fGear').addEventListener('click',e=>{const b=e.target.closest('[data-fg]');if(b)setRideGear(+b.dataset.fg,rearGear)});
+$('rGear').addEventListener('click',e=>{const b=e.target.closest('[data-rg]');if(b)setRideGear(frontGear,+b.dataset.rg)});
+$('ridePlay').onclick=()=>{ridePlaying=!ridePlaying;updateRideUI()};
+$('rideRpm').oninput=e=>{rideRpm=+e.target.value;updateRideUI()};
+$('rideBrake').onclick=()=>{rideBrake=!rideBrake;if(!rideBrake&&!curId)paintHL();updateRideUI()};
+$('rideCam').onclick=()=>flyTo(RIDE_POS,RIDE_T);
+$('ex').oninput=e=>{ex=e.target.value/100};
+$('btnExp').onclick=()=>{ex=1;$('ex').value=100;flyTo(EX_POS,EX_T)};$('btnAsm').onclick=()=>{ex=0;$('ex').value=0;flyTo(HOME_POS,HOME_T)};
+$('st').oninput=e=>setStep(+e.target.value);$('prev').onclick=()=>setStep(step-1);$('next').onclick=()=>setStep(step+1);
+document.addEventListener('keydown',e=>{if(mode!=='step'||e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')setStep(step+1);if(e.key==='ArrowLeft')setStep(step-1)});
+$('resetView').onclick=()=>{if(mode==='inner'){dGoal=dEx>.4?farOf(ASM[curAsm]):nearOf(ASM[curAsm]);return}if(mode==='ride'){flyTo(RIDE_POS,RIDE_T);return}const far=mode==='explode'?ex>.4:step>0;flyTo(far?EX_POS:HOME_POS,far?EX_T:HOME_T)};
+
+/* 車架顏色 */
+$('sw').innerHTML=COLORS.map(([n,c])=>`<button type="button" title="${n}" aria-label="${n}" data-c="${c}" style="background:#${c.toString(16).padStart(6,'0')}"></button>`).join('');
+function markSw(){for(const b of $('sw').children)b.setAttribute('aria-pressed',+b.dataset.c===frameColor)}
+$('sw').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;frameColor=+b.dataset.c;for(const m of paints)m.color.setHex(frameColor);markSw();try{localStorage.setItem('trinx-free2-color',frameColor)}catch(err){}});
+markSw();
+
+/* 點選與滑過 */
+const ray=new THREE.Raycaster();ray.params.Line.threshold=.01;const mouse=new THREE.Vector2();const tip=$('tip');
+const groups=Object.values(P).map(p=>p.g);
+function pick(e){const r=renderer.domElement.getBoundingClientRect();mouse.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mouse,camera);
+for(const h of ray.intersectObjects(groups,true)){let o=h.object;while(o&&!o.userData.id)o=o.parent;if(!o)continue;const id=o.userData.id;if(isolate&&curId&&id!==curId)continue;return id}return null}
+let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];camGoal=null;dGoal=null});renderer.domElement.addEventListener('wheel',()=>{camGoal=null;dGoal=null},{passive:true});
+renderer.domElement.addEventListener('pointerup',e=>{if(!down)return;const moved=Math.hypot(e.clientX-down[0],e.clientY-down[1]);down=null;if(moved<6){if(mode==='inner'){const id=dPick(e);dSelect(id===dSel?null:id)}else{const id=pick(e);select(id===curId?null:id,false)}}});
+renderer.domElement.addEventListener('dblclick',e=>{if(mode==='inner')return;const id=pick(e);if(id){select(id,false);focusPart(id)}});
+let hoverEv=null;renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')hoverEv=e});
+renderer.domElement.addEventListener('pointerleave',()=>{hoverEv=null;tip.style.opacity=0});
+
+/* 主題 */
+const mq=matchMedia('(prefers-color-scheme: dark)');
+let themeMode='auto';
+try{const tm=localStorage.getItem('trinx-free2-theme');if(tm==='light'||tm==='dark'||tm==='auto')themeMode=tm}catch(e){}
+function applyThemeMode(m){
+  themeMode=m;
+  if(m==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=m;
+  $('themeBtn').textContent={auto:'系統主題',light:'淺色模式',dark:'深色模式'}[m];
+  try{localStorage.setItem('trinx-free2-theme',m)}catch(e){}
+  theme();
+}
+function theme(){const t=document.documentElement.dataset.theme;const dark=t==='dark'||(t!=='light'&&mq.matches);grid.material.color.setHex(dark?0x5a6068:0x9a9ea4);ground.material.opacity=dark?.35:.16;const mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.content=dark?'#121416':'#f3f3f1'}
+$('themeBtn').onclick=()=>applyThemeMode(themeMode==='auto'?'light':themeMode==='light'?'dark':'auto');
+mq.addEventListener('change',theme);const tmo=new MutationObserver(theme);tmo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});applyThemeMode(themeMode);
+
+/* 尺寸 */
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;
+camera.fov=w<520?48:34;camera.updateProjectionMatrix();try{dcam.aspect=w/h;dcam.fov=w<520?44:30;dcam.updateProjectionMatrix()}catch(e){}}
+const ro=new ResizeObserver(resize);ro.observe(stage);resize();
+
+function loop(){
+const now=performance.now(),dt=Math.min((now-lastLoopT)/1000,.05);lastLoopT=now;
+if($('vModel').hidden){requestAnimationFrame(loop);return}
+if(mode==='inner'){dLoop();if(hoverEv){const id=dPick(hoverEv),r=stage.getBoundingClientRect();if(id){tip.textContent=ASM[curAsm].parts.find(x=>x.id===id).name;tip.style.left=(hoverEv.clientX-r.left)+'px';tip.style.top=(hoverEv.clientY-r.top)+'px';tip.style.opacity=1;renderer.domElement.style.cursor='pointer'}else{tip.style.opacity=0;renderer.domElement.style.cursor='grab'}hoverEv=null}requestAnimationFrame(loop);return}
+const rideSpinSet=new Set(['crank','crankL','pedalR','pedalL','cassette','rearWheel','rearTire','rearTube','rearRotor','frontWheel','frontTire','frontTube','frontRotor']);
+for(const p of Object.values(P)){
+  if(mode==='ride'&&rideSpinSet.has(p.id))continue;
+  const t=targetOf(p);if(reduce)p.cur.copy(t);else p.cur.lerp(t,.09);p.g.position.copy(p.cur);
+}
+if(mode==='ride'){
+  const fT=F_TEETH[frontGear],rT=R_TEETH[rearGear];
+  const omegaCrank=(ridePlaying&&!rideBrake&&rideRpm>0)?(rideRpm/60)*Math.PI*2:0;
+  if(omegaCrank>0){
+    crankAngle-=omegaCrank*dt;
+    const targetWheelOmega=omegaCrank*(fT/rT);
+    wheelOmega+=(targetWheelOmega-wheelOmega)*Math.min(1,dt*6);
+  }else if(rideBrake){
+    wheelOmega=Math.max(0,wheelOmega-dt*28);
+  }else{
+    wheelOmega=Math.max(0,wheelOmega-dt*2.5);
+  }
+  wheelAngle-=wheelOmega*dt;
+  rotateAroundZ(P.crank,BB,crankAngle);rotateAroundZ(P.crankL,BB,crankAngle);
+  P.pedalR.g.position.set(BB.x+CR*Math.cos(ca+crankAngle)-PR.x,BB.y+CR*Math.sin(ca+crankAngle)-PR.y,0);
+  P.pedalL.g.position.set(BB.x-CR*Math.cos(ca+crankAngle)-PL.x,BB.y-CR*Math.sin(ca+crankAngle)-PL.y,0);
+  for(const id of['cassette','rearWheel','rearTire','rearTube','rearRotor'])rotateAroundZ(P[id],RA,wheelAngle);
+  for(const id of['frontWheel','frontTire','frontTube','frontRotor'])rotateAroundZ(P[id],FA,wheelAngle);
+  const fzTarget=F_Z[frontGear]-.065,rzTarget=R_Z[rearGear]-.0576;
+  const cageTarget=Math.max(-.45,Math.min(.45,((fT+rT)-56)*.014));
+  const lerpK=reduce?1:Math.min(1,dt*10);
+  fdCage.position.z+=(fzTarget-fdCage.position.z)*lerpK;
+  rdShift.position.z+=(rzTarget-rdShift.position.z)*lerpK;
+  const prevCage=rdCage.rotation.z;
+  rdCage.rotation.z+=(cageTarget-rdCage.rotation.z)*lerpK;
+  if(omegaCrank>0){
+    const ds=omegaCrank*dt*pitchR(fT);
+    chainPhase-=ds;
+    rdUpPulley.rotation.z-=ds/PRr;
+    rdLoPulley.rotation.z+=ds/PRl;
+  }
+  if(omegaCrank>0||chainDirty||Math.abs(rdCage.rotation.z-prevCage)>1e-4){
+    updateChain(frontGear,rearGear,chainPhase,rdCage.rotation.z);
+    chainDirty=false;
+  }
+  if(!curId){
+    for(const cid of['frontCaliper','rearCaliper']){
+      for(const m of P[cid].mats){if(m.emissive){m.emissive.setHex(rideBrake?0xff4f00:0);m.emissiveIntensity=rideBrake?.55:0}}
+    }
+  }
+}
+if(pan){const s=pan.clone().multiplyScalar(reduce?1:.1);camera.position.add(s);controls.target.add(s);pan.sub(s);if(pan.lengthSq()<1e-7)pan=null}
+if(camGoal){const f=reduce?1:.08;camera.position.lerp(camGoal.p,f);controls.target.lerp(camGoal.t,f);if(camera.position.distanceTo(camGoal.p)<.005)camGoal=null}
+controls.update();
+if(hoverEv){const id=pick(hoverEv);const r=stage.getBoundingClientRect();
+if(id){tip.textContent=P[id].name;tip.style.left=(hoverEv.clientX-r.left)+'px';tip.style.top=(hoverEv.clientY-r.top)+'px';tip.style.opacity=1;renderer.domElement.style.cursor='pointer'}
+else{tip.style.opacity=0;renderer.domElement.style.cursor='grab'}hoverEv=null}
+renderer.render(scene,camera);requestAnimationFrame(loop)}
+/* ---------- 內部構造：花鼓、中軸、碗組 ---------- */
+const dscene=new THREE.Scene();dscene.environment=scene.environment;
+dscene.add(new THREE.HemisphereLight(0xffffff,0x6b6f75,.9));
+{const l=new THREE.DirectionalLight(0xffffff,2.2);l.position.set(1,2,1.5);dscene.add(l);const f=new THREE.DirectionalLight(0xffffff,.6);f.position.set(-1,.5,-1);dscene.add(f)}
+const dcam=new THREE.PerspectiveCamera(30,1,.005,20);const dctl=new OrbitControls(dcam,renderer.domElement);dctl.enableDamping=true;dctl.enabled=false;dctl.minDistance=.06;dctl.maxDistance=3;
+const ASM={};let CS=null,curAsm='fhub',dEx=0,dSel=null,dGoal=null;
+function asm(key,o){const root=new THREE.Group();root.visible=false;if(o.vertical)root.rotation.x=-Math.PI/2;else root.rotation.y=Math.PI/2;dscene.add(root);return ASM[key]={...o,key,root,parts:[]}}
+function sp(A,id,name,desc,v,build){const g=new THREE.Group();g.userData.did=id;A.root.add(g);CS={id,name,desc,v:new THREE.Vector3(...v),cur:new THREE.Vector3(),g,mats:[],balls:null};A.parts.push(CS);build()}
+function dm(geo,k,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mk(k));m.position.set(x,y,z);CS.g.add(m);CS.mats.push(m.material);return m}
+const dCyl=(r,len,k,z=0,seg=32,r2)=>{const g=new THREE.CylinderGeometry(r2??r,r,len,seg);g.rotateX(Math.PI/2);return dm(g,k,0,0,z)};
+const dLathe=(pts,k,seg=64)=>{const g=new THREE.LatheGeometry(pts.map(([r,y])=>new THREE.Vector2(r,y)),seg);g.rotateX(Math.PI/2);return dm(g,k)};
+const dRing=(r0,r1,len,k,z)=>dLathe([[r0,z-len/2],[r1,z-len/2],[r1,z+len/2],[r0,z+len/2],[r0,z-len/2]],k);
+const dHex=(r,len,k,z)=>{const g=new THREE.CylinderGeometry(r,r,len,6);g.rotateX(Math.PI/2);return dm(g,k,0,0,z)};
+function dBalls(n,R,br,z){const geo=new THREE.SphereGeometry(br,16,10);CS.balls=[];for(let i=0;i<n;i++){const a=i/n*Math.PI*2;const m=dm(geo,'steel',R*Math.cos(a),R*Math.sin(a),z);m.userData.base=m.position.clone();CS.balls.push(m)}}
+function splines(r,z,len,n,k){for(let i=0;i<n;i++){const a=i/n*Math.PI*2;const m=dm(new THREE.BoxGeometry(.003,.0025,len),k,r*Math.cos(a),r*Math.sin(a),z);m.rotation.z=a}}
+const cone=(s,z0,z1,ri,ro)=>dLathe(s>0?[[.0045,z0],[ri,z0],[ro,z0+(z1-z0)*.55],[ro,z1],[.0045,z1]]:[[.0045,-z1],[ro,-z1],[ro,-(z0+(z1-z0)*.55)],[ri,-z0],[.0045,-z0]],'silver',32);
+
+{const A=asm('fhub',{name:'前花鼓',photo:'frontWheel',far:[.14,.12,.5],
+intro:'前輪中間的花鼓。入門車大多是「鋼珠＋珠碗」的散珠花鼓，可以拆開清潔、換黃油。如果拆開看到的是一整顆密封軸承（培林），就是培林花鼓，拆法不同。',
+tools:'13mm 花鼓扳手（薄扳手）、17mm 扳手、黃油、去油劑、鑷子或磁鐵',
+steps:['拆下前輪，抽出快拆桿。','左邊：用 13mm 花鼓扳手夾住珠碗，17mm 扳手鬆開同一側的鎖緊螺母，依序轉下螺母、墊片、珠碗。','從右邊把輪軸抽出來。右邊的珠碗和螺母不用拆，留在軸上當基準。','撬開防塵蓋，用鑷子或磁鐵取出鋼珠，數一下每邊幾顆。','用去油劑把碗、珠碗、鋼珠擦乾淨，檢查有沒有坑洞或生鏽（有就換）。','碗裡塗一圈黃油，把鋼珠排回去（黃油會黏住），裝回防塵蓋和輪軸。','鎖回珠碗到「轉起來順、輪軸沒有晃」，再用互鎖法鎖緊螺母。夾上快拆後會稍微變緊，所以調的時候可以留一點點餘裕。']});
+sp(A,'shell','花鼓殼','中間的筒身，兩邊凸緣用來穿輻條。殼的兩端裡面各有一個「碗」，鋼珠就在碗裡滾。碗是殼的一部分，不能拆。',[0,0,0],()=>{
+dLathe([[.0095,-.043],[.013,-.043],[.013,-.036],[.03,-.034],[.03,-.03],[.016,-.026],[.0145,0],[.016,.026],[.03,.03],[.03,.034],[.013,.036],[.013,.043],[.0095,.043]],'hub');
+for(const z of[-.032,.032])for(let i=0;i<16;i++){const a=i/16*Math.PI*2+(z>0?.2:0);dCyl(.0013,.0046,'black',z,6).position.set(.025*Math.cos(a),.025*Math.sin(a),z)}});
+sp(A,'axle','輪軸','空心的螺紋軸，快拆桿從中間穿過。珠碗和鎖緊螺母都鎖在它上面。',[0,-.05,0],()=>{dCyl(.0045,.108,'steel',0,20)});
+sp(A,'qr','快拆桿','從輪軸中間穿過，扳緊時把整個輪子夾在前叉上。',[0,-.095,0],()=>{dCyl(.0024,.15,'steel',0,10);dm(new THREE.BoxGeometry(.06,.01,.008),'silver',.025,0,-.078);dCyl(.0105,.012,'silver',-.071,16);dCyl(.009,.012,'black',.077,12)});
+for(const [s,n] of[[-1,'左'],[1,'右']]){
+sp(A,'dust'+s,'防塵蓋（'+n+'）','壓在花鼓殼兩端擋灰塵和水。用一字起子沿邊緣輕輕撬出來，裝回時平均壓進去。',[0,0,s*.05],()=>{dRing(.0082,.0133,.002,'black',s*.0415)});
+sp(A,'balls'+s,'鋼珠（'+n+'）','每邊大約 10 顆 3/16 吋鋼珠。拆的時候先數清楚；有生鏽或坑洞就整組換新。',[0,0,s*.032],()=>{dBalls(10,.0095,.00238,s*.0335)});
+sp(A,'cone'+s,'珠碗（'+n+'）','圓錐形的螺帽，斜面壓住鋼珠。鎖多緊決定輪子轉得順不順、會不會晃，要用薄的花鼓扳手調整。',[0,0,s*.07],()=>{cone(s,.031,.039,.0062,.0105)});
+sp(A,'washer'+s,'墊片（'+n+'）','夾在珠碗和鎖緊螺母之間，有的內側有小凸點卡在輪軸的溝槽裡，防止跟著轉。',[0,0,s*.087],()=>{dRing(.0046,.0095,.0015,'steel',s*.0402)});
+sp(A,'nut'+s,'鎖緊螺母（'+n+'）','把珠碗固定住不讓它鬆掉。調整時一手用花鼓扳手夾住珠碗、一手把螺母往珠碗鎖緊（互鎖）。',[0,0,s*.105],()=>{dHex(.0098,.0045,'silver',s*.0435)})}}
+
+{const A=asm('rhub',{name:'後花鼓',photo:'cassette',far:[.17,.14,.64],
+intro:'後輪中間的花鼓，右邊接著「塔基」，卡式飛輪就套在塔基上。結構和前花鼓一樣是鋼珠＋珠碗，只是多了塔基。',
+tools:'15mm 花鼓扳手、17mm 扳手、10mm 內六角、鏈條鞭、卡式飛輪拆卸器、黃油、去油劑',
+steps:['拆下後輪、抽出快拆桿，用鏈條鞭和卡式飛輪拆卸器先把飛輪拆掉。','從左邊（碟盤那側）開始：15mm 花鼓扳手夾住珠碗，17mm 扳手鬆開鎖緊螺母，依序取下螺母、墊圈、珠碗。','從右邊抽出輪軸。右邊的珠碗和螺母留在軸上，右邊的長度跟鏈線有關，不要亂動。','取出兩邊鋼珠（每邊大約 9 顆 1/4 吋），清潔並檢查碗和鋼珠。','塔基轉不動、或踩下去會打滑才需要拆：用 10mm 內六角從花鼓左側裡面鬆開塔基螺絲。塔基裡的棘爪一般不拆，壞了整顆換。','碗裡上黃油、排回鋼珠、裝回輪軸，調好珠碗鬆緊再互鎖，最後裝回飛輪。']});
+sp(A,'shell','花鼓殼','筒身和兩邊凸緣。右邊凸緣比較靠中間，把空間留給塔基和飛輪。碟盤用 6 顆螺絲鎖在左邊。',[0,0,0],()=>{
+dLathe([[.0095,-.041],[.013,-.041],[.013,-.039],[.031,-.0375],[.031,-.0335],[.017,-.031],[.015,0],[.017,.016],[.031,.019],[.031,.023],[.016,.025],[.0095,.025]],'hub');
+for(const z of[-.0355,.021])for(let i=0;i<18;i++){const a=i/18*Math.PI*2+(z>0?.17:0);dCyl(.0013,.0046,'black',z,6).position.set(.026*Math.cos(a),.026*Math.sin(a),z)}
+dRing(.0135,.0255,.003,'hub',-.0425);for(let i=0;i<6;i++){const a=i/6*Math.PI*2;dCyl(.0028,.0034,'black',-.0425,8).position.set(.022*Math.cos(a),.022*Math.sin(a),-.0425)}});
+sp(A,'freehub','塔基（Shimano HG）','你的是 Shimano HG 規格塔基：9 條齒溝裡有一條比較寬，飛輪只有一個角度套得進去。卡式飛輪就套在這上面。裡面有棘爪：往前踩會帶動輪子，停止踩或往後轉就空轉，滑行時的喀喀聲就是它。用 10mm 內六角從花鼓左側裡面拆下。',[0,0,.07],()=>{dCyl(.0172,.033,'dark',.0425,40);for(let i=0;i<9;i++){const a=i/9*Math.PI*2;const m=dm(new THREE.BoxGeometry(i?.003:.0065,.0025,.03),'dark',.0178*Math.cos(a),.0178*Math.sin(a),.044);m.rotation.z=a+Math.PI/2}dRing(.0095,.0185,.004,'black',.0245)});
+sp(A,'axle','輪軸','比前輪長的空心螺紋軸（後輪 135mm 寬），快拆桿從中間穿過。',[0,-.05,0],()=>{dCyl(.005,.146,'steel',0,20)});
+sp(A,'qr','快拆桿','和前輪一樣從輪軸中間穿過，扳緊時把輪子夾在後勾爪上。',[0,-.1,0],()=>{dCyl(.0024,.19,'steel',0,10);dm(new THREE.BoxGeometry(.06,.01,.008),'silver',.025,0,-.098);dCyl(.0105,.012,'silver',-.091,16);dCyl(.009,.012,'black',.097,12)});
+sp(A,'dust-1','防塵蓋（左）','壓在花鼓左端擋灰塵。右邊的鋼珠在塔基外端，由塔基本身的防塵圈保護。',[0,0,-.03],()=>{dRing(.0085,.014,.002,'black',-.0405)});
+sp(A,'balls-1','鋼珠（左）','大約 9 顆 1/4 吋鋼珠，比前輪的大一號。',[0,0,-.045],()=>{dBalls(9,.0115,.00318,-.0385)});
+sp(A,'cone-1','珠碗（左）','斜面壓住左邊的鋼珠，後輪用 15mm 花鼓扳手。',[0,0,-.07],()=>{cone(-1,.0405,.0475,.0068,.011)});
+sp(A,'spacer-1','墊圈（左）','撐出後花鼓的總寬度，讓輪子剛好夾在車架上。',[0,0,-.09],()=>{dRing(.0052,.0085,.015,'steel',-.055)});
+sp(A,'nut-1','鎖緊螺母（左）','和珠碗互鎖，固定鬆緊。',[0,0,-.11],()=>{dHex(.0098,.0045,'silver',-.065)});
+sp(A,'balls1','鋼珠（右）','右邊的鋼珠在塔基外端。拆的時候要把塔基外端的防塵圈一起清乾淨。',[0,0,.1],()=>{dBalls(9,.0115,.00318,.061)});
+sp(A,'cone1','珠碗（右）','右邊這組通常留在輪軸上當基準，不太需要拆。',[0,0,.125],()=>{cone(1,.0632,.069,.0068,.011)});
+sp(A,'nut1','鎖緊螺母（右）','和右邊珠碗互鎖。',[0,0,.145],()=>{dHex(.0098,.0045,'silver',.0712)})}
+
+{const A=asm('bb',{name:'中軸（五通）',photo:'crank',far:[.27,.19,1.15],
+intro:'中軸是曲柄轉動的軸承組，裝在車架最下面的五通殼裡。你的車是方孔曲柄，所以應該是「方孔卡式 BB」：一整顆密封的筒子，壞了整顆換，不需要也不能拆開保養。',
+tools:'8mm 內六角（你的車是這個）、曲柄拔取器、BB 套筒工具（方孔卡式 BB 用的 20 齒）、大扳手、黃油',
+steps:['撬開兩邊的防塵蓋，用 8mm 內六角拆下曲柄螺絲。','用曲柄拔取器把兩邊曲柄拉下來，不要用鐵鎚敲。','用 BB 套筒工具先拆左碗：左邊是一般正牙，逆時針轉鬆。','再拆右邊（鏈條側）的 BB 本體：右邊是反牙，要順時針轉才會鬆。','清潔五通殼的螺紋，檢查有沒有生鏽或滑牙。','新 BB 的螺紋塗黃油，先裝右邊（逆時針鎖入），再裝左碗，常見扭力 50–70 N·m。','裝回曲柄，螺絲鎖到 35–45 N·m，蓋上防塵蓋（右邊記得補一個）。']});
+sp(A,'shell','五通殼（車架）','車架最下面那段短管，裡面有螺紋，BB 就鎖在裡面。台灣大多數車是英制牙（BSA），寬 68mm。',[0,0,0],()=>{dRing(.0178,.0235,.068,'paint',0)});
+sp(A,'body','BB 本體（含右碗）','一整顆密封的筒子，右邊的碗和本體做成一體。右邊（鏈條側）是反牙，順時針才會鬆。',[0,0,.11],()=>{dCyl(.0168,.064,'dark',.002,40);dRing(.0085,.022,.005,'dark',.0365);splines(.0212,.0365,.005,20,'black');for(let i=0;i<6;i++)dm(new THREE.TorusGeometry(.0172,.0007,6,40),'steel',0,0,.018+i*.0025)});
+sp(A,'bearings','密封軸承（BB 內部）','壓在 BB 本體裡面的兩顆密封軸承。模型把它們拉出來給你看，實際上拆不出來。轉起來卡卡、有異音或晃動，就整顆 BB 換。',[0,.055,0],()=>{for(const z of[-.024,.024]){dRing(.0086,.0098,.007,'steel',z);dRing(.0135,.015,.007,'steel',z);dRing(.0098,.0135,.0066,'black',z)}});
+sp(A,'spindle','方孔軸心','中間的軸，兩端是方錐形，曲柄的方孔直接壓上去。三盤曲柄常見長度約 122mm，換 BB 要買同樣長度。',[0,-.055,0],()=>{dCyl(.0088,.085,'steel',0,24);for(const s of[-1,1]){const g=new THREE.CylinderGeometry(s>0?.0078:.0089,s>0?.0089:.0078,.019,4);g.rotateX(Math.PI/2);dm(g,'steel',0,0,s*.0518);dCyl(.0035,.002,'black',s*.0612,10)}});
+sp(A,'leftCup','左碗（轉接碗）','從左邊鎖進五通，撐住 BB 本體的左端。左邊是一般正牙：逆時針鬆、順時針鎖。',[0,0,-.11],()=>{dRing(.0165,.0178,.018,'dark',-.026);dRing(.0085,.022,.005,'dark',-.0365);splines(.0212,-.0365,.005,20,'black')});
+for(const [s,n] of[[-1,'左'],[1,'右']]){
+sp(A,'crank'+s,'曲柄根部（'+n+'）','只畫出曲柄和方孔接合的地方。曲柄要用拔取器拉下來，不要用鐵鎚敲。',[0,0,s*.17],()=>{dm(new THREE.BoxGeometry(.034,.07,.014),'black',0,-.024,s*.067);dCyl(.019,.014,'black',s*.067,32)});
+sp(A,'bolt'+s,'曲柄螺絲（'+n+'）','把曲柄鎖在方孔軸心上，用 8mm 內六角（你的車是這個）。常見扭力 35–45 N·m。',[0,0,s*.23],()=>{dCyl(.0078,.004,'steel',s*.0775,20);dCyl(.004,.014,'steel',s*.069,12);dCyl(.0042,.0035,'black',s*.0795,6)});
+sp(A,'cap'+s,'防塵蓋（'+n+'）',s>0?'蓋住曲柄中心的孔，防止螺絲進水生鏽。照片裡你右邊這個蓋子好像掉了，建議補一個。':'蓋住曲柄中心的孔，防止螺絲進水生鏽。',[0,0,s*.27],()=>{dCyl(.0115,.004,'black',s*.083,24)})}}
+
+{const A=asm('hs',{name:'碗組',vertical:true,photo:'headset',far:[.5,.12,1.2],target:[0,.03,0],
+intro:'碗組讓前叉在頭管裡轉動。你的車是「無牙式外露碗組」：上下兩個碗壓在頭管兩端，龍頭直接夾在前叉豎管上，靠上蓋螺絲調整鬆緊。',
+tools:'5mm、4mm 內六角、黃油、抹布（打碗器、壓碗器只有換碗時才需要）',
+steps:['鬆開龍頭側邊的兩顆螺絲。','用 5mm 內六角拆下上蓋螺絲和上蓋。','一手托住前叉，把龍頭和墊圈往上拿掉（把手連著線掛在旁邊就好，不用拆線）。','拿掉碗蓋和迫緊環（開口環），前叉就能從頭管下方抽出，上下軸承跟著出來。','清潔軸承和碗，轉轉看軸承順不順；上黃油後照相反順序裝回。','調整：先鎖上蓋到前後推車不晃、轉把手還很順，再把龍頭側邊螺絲鎖緊（常見 5–6 N·m）。']});
+sp(A,'topcap','上蓋＋螺絲','鎖進前叉豎管裡的星型螺母。它只負責調整碗組鬆緊，不負責固定龍頭。',[0,0,.2],()=>{dCyl(.0185,.004,'dark',.158,32);dCyl(.0042,.035,'steel',.142,12);dCyl(.0065,.005,'steel',.162,6)});
+sp(A,'stem','龍頭（只畫夾豎管的部分）','用兩顆側邊螺絲夾住前叉豎管。調碗組之前要先鬆開這兩顆。',[.12,0,.14],()=>{dRing(.0143,.021,.04,'stem',.135);dm(new THREE.BoxGeometry(.06,.03,.03),'stem',.045,0,.135)});
+sp(A,'spacers','墊圈（間隔環）','疊在龍頭下面，用來調整把手高度。龍頭上下的墊圈可以互換位置來升降把手。',[0,0,.1],()=>{dRing(.0144,.0185,.0095,'dark',.1);dRing(.0144,.0185,.0095,'dark',.11)});
+sp(A,'cover','碗蓋（防塵蓋）','蓋在上碗上面，擋灰塵和水。',[0,0,.075],()=>{dRing(.0144,.025,.008,'dark',.09)});
+sp(A,'comp','迫緊環（開口錐環）','一個有開口的錐形環。鎖上蓋時它被往下壓、楔進上軸承，把前叉豎管抓住、消除間隙。',[0,0,.055],()=>{dLathe([[.0144,.0828],[.0165,.0828],[.0176,.0866],[.0144,.0866],[.0144,.0828]],'silver',40)});
+sp(A,'upB','上軸承','讓前叉在頭管裡轉動。入門車可能是保持架鋼珠或密封培林，兩種都可以清潔上油；壞了就換同尺寸的。',[0,0,.035],()=>{dRing(.0145,.0158,.007,'steel',.0785);dRing(.0205,.022,.007,'steel',.0785);dRing(.0158,.0205,.0066,'black',.0785)});
+sp(A,'upCup','上碗（壓在頭管上）','壓進頭管上端的碗，平常不用拆。要換時用打碗器敲出、壓碗器壓入。',[0,0,.018],()=>{dRing(.019,.0265,.008,'dark',.074);dRing(.0165,.0172,.012,'dark',.064)});
+sp(A,'ht','頭管（車架）','車架最前面那段短管，碗組裝在它的上下兩端。',[0,0,0],()=>{dRing(.0172,.023,.14,'paint',0)});
+sp(A,'loCup','下碗（壓在頭管上）','壓進頭管下端的碗，和上碗一樣平常不用拆。',[0,0,-.018],()=>{dRing(.019,.0265,.008,'dark',-.074);dRing(.0165,.0172,.012,'dark',-.064)});
+sp(A,'loB','下軸承','下面這顆承受比較多重量和衝擊，比較容易壞。轉把手時有「卡一格一格」的感覺，通常就是它。',[0,0,-.035],()=>{dRing(.0145,.0158,.007,'steel',-.0785);dRing(.0205,.022,.007,'steel',-.0785);dRing(.0158,.0205,.0066,'black',-.0785)});
+sp(A,'race','叉冠座圈','壓在前叉冠上，下軸承就坐在它上面，平常不用拆。',[0,0,-.055],()=>{dRing(.0143,.0215,.003,'silver',-.0835)});
+sp(A,'fork','前叉（豎管＋叉冠）','前叉的豎管穿過整個頭管，上端夾龍頭；豎管裡有一個星型螺母給上蓋螺絲鎖。',[0,0,-.09],()=>{dCyl(.0143,.25,'silver',.03,32);dm(new THREE.BoxGeometry(.12,.035,.028),'paint',0,0,-.1);for(const x of[-.05,.05]){const g=new THREE.CylinderGeometry(.0145,.013,.1,20);g.rotateX(Math.PI/2);dm(g,'paint',x,0,-.164)}})}
+
+const DMAP={frontHub:'fhub',rearHub:'rhub',bb:'bb',crank:'bb',frontWheel:'fhub',frontQR:'fhub',rearWheel:'rhub',cassette:'rhub',rearQR:'rhub',headset:'hs',fork:'hs',stem:'hs'};
+function nearOf(A){const f=V(...A.far),t=V(...(A.target||[0,.01,0]));return {p:t.clone().add(f.sub(t).multiplyScalar(.55)),t}}
+function farOf(A){return {p:V(...A.far),t:V(...(A.target||[0,.01,0]))}}
+function showAsm(key){curAsm=key;dSel=null;for(const A of Object.values(ASM))A.root.visible=A.key===key;const A=ASM[key];
+const c=dEx>.4?farOf(A):nearOf(A);dcam.position.copy(c.p);dctl.target.copy(c.t);dGoal=null;
+for(const b of $('asmChips').children)b.setAttribute('aria-pressed',b.dataset.k===key);
+$('asmSteps').innerHTML=A.steps.map(t=>`<li>${esc(t)}</li>`).join('');renderInner();renderInnerList();dPaint()}
+function dPaint(){for(const p of ASM[curAsm].parts){const on=p.id===dSel;for(const m of p.mats){if(m.emissive){m.emissive.setHex(on?0xff4f00:0);m.emissiveIntensity=on?.45:0}}}}
+function renderInner(){const A=ASM[curAsm],el=$('info');
+if(!dSel){el.innerHTML=`<h2>${esc(A.name)}<span class="chip">內部構造</span></h2>${photo(A.photo,'它在你車上的位置（實拍）')}<p style="margin-top:10px">${esc(A.intro)}</p><h4>需要的工具</h4><p>${esc(A.tools)}</p><p class="note">點模型上的小零件看說明；拖拉「拆解程度」把它拆開。拆解順序寫在左邊控制區下方。</p>`;}
+else{const p=A.parts.find(x=>x.id===dSel);el.innerHTML=`<h2>${esc(p.name)}</h2><div class="en">${esc(A.name)}</div><p style="margin-top:10px">${esc(p.desc)}</p><div class="acts"><button class="btn" type="button" id="dclr">回到${esc(A.name)}總覽</button></div>`;$('dclr').onclick=()=>dSelect(null)}
+$('badge').style.display=dSel?'block':'none';if(dSel)$('badgeName').textContent=A.parts.find(x=>x.id===dSel).name}
+function renderInnerList(){const A=ASM[curAsm];$('list').innerHTML=`<h3>${esc(A.name)}的零件</h3><div class="pl">${A.parts.map(p=>`<button type="button" data-did="${p.id}" aria-current="${p.id===dSel}">${esc(p.name)}</button>`).join('')}</div>`}
+function dSelect(id){dSel=id;dPaint();renderInner();for(const b of $('list').querySelectorAll('button[data-did]'))b.setAttribute('aria-current',b.dataset.did===id)}
+$('list').addEventListener('click',e=>{const b=e.target.closest('button[data-did]');if(b)dSelect(b.dataset.did===dSel?null:b.dataset.did)});
+$('asmChips').innerHTML=Object.values(ASM).map(A=>`<button type="button" data-k="${A.key}">${esc(A.name)}</button>`).join('');
+$('asmChips').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b)showAsm(b.dataset.k)});
+$('ix').oninput=e=>{dEx=e.target.value/100};
+$('ixExp').onclick=()=>{dEx=1;$('ix').value=100;const c=farOf(ASM[curAsm]);dGoal=c};
+$('ixAsm').onclick=()=>{dEx=0;$('ix').value=0;const c=nearOf(ASM[curAsm]);dGoal=c};
+function openInner(key){setMode('inner');showAsm(key)}
+const dGroups=()=>ASM[curAsm].root.children;
+function dPick(e){const r=renderer.domElement.getBoundingClientRect();mouse.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mouse,dcam);
+for(const h of ray.intersectObjects(dGroups(),true)){let o=h.object;while(o&&!o.userData.did)o=o.parent;if(o)return o.userData.did}return null}
+function dLoop(){const A=ASM[curAsm];
+for(const p of A.parts){const t=p.v.clone().multiplyScalar(dEx);if(reduce)p.cur.copy(t);else p.cur.lerp(t,.09);p.g.position.copy(p.cur);
+if(p.balls){const L0=p.v.length(),k=L0?p.cur.length()/L0:0;for(const b of p.balls){const s=1+1.6*k;b.position.set(b.userData.base.x*s,b.userData.base.y*s,b.userData.base.z)}}}
+if(dGoal){const f=reduce?1:.08;dcam.position.lerp(dGoal.p,f);dctl.target.lerp(dGoal.t,f);if(dcam.position.distanceTo(dGoal.p)<.002)dGoal=null}
+dctl.update();renderer.render(dscene,dcam)}
+
+/* ---------- 修車模式（大字、一步一畫面） ---------- */
+let FX=null,wakeL=null;
+function openFix(title,sub,steps,tools){FX={title,sub,steps,tools,i:0};$('fix').hidden=false;document.body.style.overflow='hidden';
+try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>{wakeL=l}).catch(()=>{})}catch(e){}
+renderFix();$('fixNx').focus()}
+function closeFix(){$('fix').hidden=true;document.body.style.overflow='';FX=null;try{wakeL&&wakeL.release()}catch(e){}wakeL=null}
+function renderFix(){const n=FX.steps.length;$('fixT').textContent=FX.title;$('fixSub').textContent=FX.sub||'修車模式';
+$('fixN').textContent=`第 ${FX.i+1} 步，共 ${n} 步`;$('fixS').textContent=FX.steps[FX.i];$('fixTools').textContent=FX.tools?'工具：'+FX.tools:'';
+$('fixBar').style.width=((FX.i+1)/n*100)+'%';$('fixP').disabled=FX.i===0;$('fixNx').textContent=FX.i===n-1?'完成 ✓':'下一步 →'}
+function fixMove(d){if(!FX)return;if(d>0&&FX.i===FX.steps.length-1){closeFix();return}FX.i=Math.max(0,Math.min(FX.steps.length-1,FX.i+d));renderFix()}
+$('fixX').onclick=closeFix;$('fixP').onclick=()=>fixMove(-1);$('fixNx').onclick=()=>fixMove(1);$('fixBody').onclick=()=>fixMove(1);
+document.addEventListener('keydown',e=>{if(!FX)return;if(e.key==='Escape')closeFix();if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();fixMove(1)}if(e.key==='ArrowLeft')fixMove(-1)});
+$('stepFix').onclick=()=>openFix('整台車拆卸','照修車順序',STEPS.slice(1).map(s=>s.t.replace(/^\d+\.\s*/,'')+'：'+s.d),'');
+$('innerFix').onclick=()=>{const A=ASM[curAsm];openFix(A.name+'保養','內部構造',A.steps,A.tools)};
+
+/* ---------- 故障診斷 ---------- */
+const CLEAN=['用刷子沾去油劑（你的 WD-40 也可以）刷鏈條、飛輪和後變導輪，把黑色油泥刷掉。噴的時候用布擋住碟盤和卡鉗，千萬不要噴到。','用布把鏈條擦乾。','倒轉曲柄，每一節鏈條滴一滴鏈條油（用你的 MERIDA 鐵氟龍油，不要用 WD-40 當鏈條油）。','轉幾十圈讓油滲進去，再用布把表面多餘的油擦掉（表面太油會沾沙）。'];
+const SYM=[
+{t:'踩踏時喀喀響（大約每踩一圈響一次）',c:[
+{p:'pedalR',t:'踏板鬆了或踏板軸承壞了',chk:'抓住踏板往外拉、上下搖，看會不會晃；用手轉踏板，順不順。',fix:['用 15mm 踏板扳手（或曲柄背面的 6/8mm 內六角）把踏板鎖緊：右邊順時針鎖，左邊逆時針鎖（左邊是反牙）。','牙紋先塗一點黃油再鎖，常見 35–40 N·m。','如果是踏板本身會晃或轉起來沙沙的，直接換一對新的平踏（9/16 吋螺紋）。'],tools:'15mm 踏板扳手或 6/8mm 內六角、黃油'},
+{p:'crank',t:'曲柄螺絲鬆了',chk:'抓住兩邊曲柄往左右推，曲柄和中間的軸之間有沒有喀喀的間隙。',fix:['把曲柄中心的防塵蓋撬開（你右邊這個已經掉了）。','用 8mm 內六角把曲柄螺絲順時針鎖緊，常見 35–45 N·m。','騎一段後再檢查一次。方孔曲柄鬆著騎會把方孔磨壞，要早點處理。'],tools:'8mm 內六角'},
+{p:'crank',t:'大盤螺絲鬆了',chk:'看大盤上那一圈小螺絲有沒有鬆（如果你的大盤是用螺絲固定的），用內六角輕輕試轉。',fix:['用 5mm 內六角把大盤螺絲一顆一顆輪流鎖緊；背面的螺母會跟著轉的話，用工具卡住。','鎖完轉一圈，確認大盤沒有歪。'],tools:'5mm 內六角'},
+{p:'bb',t:'中軸（BB）鬆了或軸承壞了',chk:'曲柄螺絲都鎖緊了，左右推曲柄還是會晃；或拿掉鏈條、用手轉曲柄覺得卡卡沙沙的。',fix:['BB 本體鬆了：拆下曲柄，用 BB 套筒鎖緊（右邊反牙，逆時針才是鎖緊）。','轉起來卡卡：方孔卡式 BB 不能修，要整顆換新（先量舊的軸心長度，五通是 68mm 英制牙）。','完整步驟在「3D 拆解 → 內部構造 → 中軸」。'],tools:'8mm 內六角、曲柄拔取器、BB 套筒、大扳手'},
+{p:'saddle',t:'其實是座墊或座管在響',chk:'站起來踩（屁股離開座墊），如果就不響了，問題在座墊或座管。',fix:['打開座管束，把座管拔出來擦乾淨，薄塗一層黃油再裝回、鎖緊。','座墊下方的固定螺絲鎖緊，滑軌和夾片接觸的地方滴一點油。'],tools:'5/6mm 內六角、黃油'}]},
+{t:'後面變速跳齒、換檔不順或換不過去',c:[
+{p:'rd',t:'變速線太鬆或太緊',chk:'換到後面中間的齒片，從後面看導輪有沒有對齊齒片。往大片（輕檔）換不上去＝線太鬆；往小片換不下來＝線太緊。',fix:['先換到後面最小的齒片，再往大片換一格。','換不上去：右變把或後變器上的調整螺絲逆時針轉半圈；換過頭就順時針轉回來。','每轉半圈就踩幾下試，直到每一檔都換得乾脆、沒有沙沙聲。'],tools:'手指就好'},
+{p:'chain',t:'鏈條太乾或太髒',chk:'摸摸鏈條，是不是乾乾的、黑黑一層油泥，或是有生鏽。',fix:CLEAN,tools:'鏈條油、去油劑、刷子、抹布'},
+{p:'rd',t:'後變吊耳被撞彎了',chk:'從車子正後方看，後變的兩個導輪應該和齒片排成一直線。往輪子方向歪＝吊耳彎了（車往右邊倒過最常見）。',fix:['吊耳彎了不要用手硬扳，鋁的容易斷。','交給車行用吊耳校正器校正，或買這台車專用的吊耳換上。'],tools:'吊耳校正器（車行）'},
+{p:'cassette',t:'鏈條拉長或飛輪磨損',chk:'用鏈條尺量，伸長到 0.75% 就是磨損；騎車用力踩時會「喀」一下滑掉。',fix:['只有鏈條伸長：換一條 8 速鏈條。','換了新鏈條還是會滑：飛輪也磨損了，一起換 CS-HG200-8 12–32T。','照「3D 拆解 → 拆卸步驟」裡的鏈條和飛輪步驟換。'],tools:'鏈條尺、打鏈器或快扣鉗、鏈條鞭、卡式飛輪拆卸器'},
+{p:'cables',t:'線管髒或變速內線生鏽',chk:'撥變把時覺得很緊、很澀，放開後回彈得慢。',fix:['在後變上鬆開內線固定螺絲（5mm），把線抽出來擦乾淨，線管裡滴一點油。','內線生鏽或散開就換一條新的變速內線（比煞車線細），裝好再重新調鬆緊。'],tools:'5mm 內六角、線剪、線尾套'}]},
+{t:'前面掉鏈，或換不上大盤',c:[
+{p:'fd',t:'前變限位螺絲沒調好',chk:'鏈條是往外掉（掉到曲柄那邊），還是往內掉到五通？',fix:['往外掉：前變上標 H 的螺絲順時針轉 1/4 圈。','往內掉：標 L 的螺絲順時針轉 1/4 圈。','每轉一點就試換檔，直到不會掉鏈、也換得上去。'],tools:'十字起子'},
+{p:'fd',t:'前變線鬆了',chk:'換到大盤時要撥很多下，或是根本上不去。',fix:['把左變把上的調整螺絲逆時針轉半圈，讓線拉緊。','還是不夠：鬆開前變上的線固定螺絲（5mm），把線拉緊一點再鎖回（常見 5–7 N·m）。'],tools:'5mm 內六角'},
+{p:'fd',t:'前變位置跑掉了',chk:'換到大盤，看前變外導片和最大盤齒尖之間是否有 1–3mm，導片是否和大盤平行。',fix:['鬆開前變束環螺絲（5mm），調整高度和角度再鎖緊（常見 5–7 N·m）。','調完重新檢查 H、L 限位螺絲。'],tools:'5mm 內六角、十字起子'}]},
+{t:'鏈條吱吱叫、或卡卡的',c:[
+{p:'chain',t:'鏈條太乾',chk:'用手摸鏈條是不是乾的、有沒有鏽。',fix:CLEAN,tools:'鏈條油、去油劑、刷子、抹布'},
+{p:'chain',t:'有一節鏈條卡死',chk:'倒轉曲柄，看鏈條經過後變導輪時，有沒有一節會跳一下。',fix:['找到那一節，左右扳一扳讓它鬆開，再滴油。','還是卡的話用打鏈器把那一節推鬆，或直接換新鏈條。'],tools:'打鏈器、鏈條油'},
+{p:'rd',t:'後變導輪乾掉或磨損',chk:'用手轉後變的兩個導輪，會不會卡或有沙沙聲。',fix:['把導輪擦乾淨，中心滴一點油。','導輪的齒已經磨尖了，就換一對新的導輪（RD-M310 用上 13T、下 15T）。'],tools:'3mm 內六角、油'}]},
+{t:'煞車嘰嘰叫',c:[
+{p:'frontRotor',t:'碟盤或來令片沾到油',chk:'最近有沒有噴過鏈條油、清潔劑，或用手摸過碟盤？',fix:['用酒精（或碟煞清潔劑）和乾淨的布把碟盤兩面擦乾淨。','拆下來令片，用細砂紙把表面磨掉一層，再用酒精擦。','來令片吃油很嚴重就換新的。','裝回後找一段安全的路，反覆煞車 10–20 次讓它磨合。'],tools:'酒精、乾淨的布、細砂紙、5mm 內六角'},
+{p:'frontCaliper',t:'卡鉗沒有對正',chk:'騎的時候煞車一直「沙沙」地磨碟盤，或只有一邊的來令片有接觸。',fix:['鬆開卡鉗的兩顆固定螺絲（5mm）。','捏住煞車把不放，把兩顆螺絲輪流鎖緊（常見 6–8 N·m），讓卡鉗自己對中。','轉輪子聽看看；還會磨的話，把卡鉗內側的來令片調整旋鈕退一點。'],tools:'5mm 內六角'},
+{p:'frontRotor',t:'碟盤變形',chk:'轉輪子，從卡鉗上方看碟盤經過來令片時會不會左右擺。',fix:['輕微變形：用碟盤矯正器一點一點扳回去。','變形嚴重：換新碟盤（先量直徑是 160 還是 180mm，6 孔，T25 螺絲）。'],tools:'碟盤矯正器、T25 星型扳手'}]},
+{t:'煞車變軟，要捏很深才有力',c:[
+{p:'frontCaliper',t:'來令片磨薄了',chk:'從卡鉗上方看來令片，摩擦材剩不到約 1mm 就該換。',fix:['拆下輪子，從卡鉗取出來令片（有固定插銷就先拔掉）。','裝上新的來令片：要買符合你卡鉗型號的，拍照或帶舊的去車行比對最保險。','把來令片調整旋鈕退回，再重新調煞車把的行程。'],tools:'尖嘴鉗、5mm 內六角、新來令片'},
+{p:'cables',t:'煞車線拉長了',chk:'來令片還很厚，但煞車把捏到快碰到握把。',fix:['先把煞車把上的調整螺絲逆時針轉，讓線拉緊一點。','調到底還不夠：把調整螺絲轉回去，鬆開卡鉗上的線固定螺絲，把線拉緊再鎖回（常見 6–8 N·m）。','卡鉗內側有調整旋鈕的話，也可以讓內側來令片往碟盤靠近一點。'],tools:'5mm 內六角'},
+{p:'cables',t:'煞車線管髒或內線生鏽',chk:'捏煞車把很緊很澀，放開後回彈得慢。',fix:['把內線抽出來擦乾淨，線管滴一點點油。','內線生鏽就換新的煞車內線（比變速線粗）。'],tools:'線剪、5mm 內六角、線尾套'}]},
+{t:'輪子左右晃，或轉起來有喀噠聲',c:[
+{p:'frontQR',t:'快拆沒有夾緊',chk:'把快拆扳手打開再扳回去，要用點力、手掌會壓出痕跡才算夠緊。',fix:['打開快拆，確認輪軸完全卡進勾爪底部。','把對面的螺母轉緊一點，再把扳手扳下去。'],tools:'不需要'},
+{p:'frontHub',t:'花鼓的珠碗鬆了',chk:'快拆夾緊後，抓住輪框左右扳，輪子和車架之間還是有喀噠喀噠的間隙。',fix:['完整步驟在「3D 拆解 → 內部構造 → 前花鼓／後花鼓」。','前輪用 13mm、後輪用 15mm 花鼓扳手夾住珠碗，17mm 扳手鬆開鎖緊螺母。','轉珠碗到剛好不晃、輪子又轉得順，再把鎖緊螺母往珠碗鎖緊（互鎖）。'],tools:'13/15mm 花鼓扳手、17mm 扳手'},
+{p:'rearWheel',t:'輪框偏擺或輻條鬆了',chk:'把車架起來轉輪子，看輪框經過卡鉗或擋泥板時會不會左右擺；捏捏看有沒有特別鬆的輻條。',fix:['輕微偏擺：在偏的那一段，把拉向另一邊的輻條鎖緊 1/4 圈，一點一點調。','偏很多或輻條斷了：交給車行。'],tools:'輻條扳手'}]},
+{t:'一直漏氣、常常爆胎',c:[
+{p:'frontTire',t:'外胎裡還卡著刺',chk:'把內胎拿出來，用手指小心摸一圈外胎內側，有沒有玻璃或鐵絲。',fix:['把異物挑出來。','對照內胎破洞的位置，再檢查一次外胎同一個地方。'],tools:'挖胎棒'},
+{p:'frontTube',t:'胎壓太低（蛇咬）',chk:'內胎上有兩個並排的小破洞，通常是撞到路緣時被輪框壓破的。',fix:['補胎，或換一條新的內胎（700x32C 適用）。','以後每週打氣，照胎側印的範圍打。'],tools:'打氣筒、補胎片、挖胎棒'},
+{p:'rearWheel',t:'輪框內側的襯帶跑掉了',chk:'內胎破洞在靠輪框的那一面，而且對到輻條孔。',fix:['檢查輪框襯帶有沒有歪或破，要蓋住所有輻條孔。','破了就換一條同寬度的襯帶。'],tools:'挖胎棒'},
+{p:'frontTube',t:'氣嘴漏氣',chk:'在氣嘴附近塗肥皂水，看會不會冒泡；或氣嘴是不是歪掉了。',fix:['法式氣嘴：把頂端的小螺帽鎖緊。美式氣嘴：用氣嘴扳手把氣芯鎖緊。','氣嘴根部破了就換新內胎。'],tools:'氣嘴扳手'}]},
+{t:'轉把手卡卡，或煞車時前面喀喀響',c:[
+{p:'headset',t:'碗組鬆了',chk:'捏住前煞，把車前後推，用手摸頭管上下有沒有喀喀的間隙。',fix:['鬆開龍頭側邊的兩顆螺絲（4 或 5mm）。','用 5mm 內六角把上蓋螺絲鎖一點點，直到不晃、但把手還轉得很順。','把手和前輪對正，再把龍頭側邊螺絲鎖回（常見 5–6 N·m）。'],tools:'4/5mm 內六角'},
+{p:'headset',t:'碗組軸承壞了',chk:'把前輪抬起來，慢慢左右轉把手，正前方有「一格一格」卡住的感覺。',fix:['照「3D 拆解 → 內部構造 → 碗組」把它拆開，清潔上黃油。','軸承有坑或轉起來沙沙的，就換同尺寸的新軸承。'],tools:'4/5mm 內六角、黃油'}]},
+{t:'座墊會往下滑，或歪掉',c:[
+{p:'seatClamp',t:'座管束太鬆',chk:'坐上去座墊會慢慢往下沉，或可以扭轉。',fix:['快拆式：打開扳手，把另一頭的螺母轉緊一點，再扳回去。','螺絲式：用內六角鎖緊（常見 5–6 N·m）。','座管不要上太多黃油，太滑也會往下掉。'],tools:'4/5mm 內六角'},
+{p:'saddle',t:'座墊夾螺絲鬆了',chk:'騎乘時座墊會前後點頭，或往前後滑。',fix:['調好座墊角度和前後位置，把座墊下方的螺絲鎖緊（依座管頭印的數字）。'],tools:'5/6mm 內六角'}]},
+{t:'停止踩踏時曲柄還跟著轉，或踩下去會空轉',c:[
+{p:'cassette',t:'HG 塔基的棘爪卡住或打滑',chk:'把後輪抬起來往前轉，停止踩踏時曲柄會不會跟著轉；或用力踩時突然「空轉」一下。',fix:['先在塔基和花鼓之間的縫隙滴幾滴較稀的油，轉一轉看會不會好。','沒改善就拆下飛輪和塔基，換一個新的 HG 塔基（看「內部構造 → 後花鼓」），或把後花鼓交給車行換。'],tools:'鏈條鞭、卡式飛輪拆卸器、10mm 內六角'}]}];
+let dS=null,dI=0,dFound=false;
+function renderDiag(){const el=$('diag');
+if(dS===null){el.innerHTML=`<h2>哪裡怪怪的？</h2><p style="margin-top:6px">選一個最像的症狀。我會從最好檢查的地方開始，一步步帶你找原因，並在 3D 模型上標出要看的零件。</p><div class="syms">${SYM.map((s,i)=>`<button type="button" data-s="${i}">${esc(s.t)}</button>`).join('')}</div>`;
+el.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{dS=+b.dataset.s;dI=0;dFound=false;renderDiag()});isolate=false;select(null);return}
+const S=SYM[dS],n=S.c.length;
+if(dI>=n){el.innerHTML=`<button class="lnk" type="button" id="dBack">← 換一個症狀</button><h2>常見原因都檢查過了</h2><p style="margin-top:6px">以上都沒問題的話，建議交給車行。跟師傅說你已經檢查過這些，可以省不少時間：</p><ul class="chk">${S.c.map(c=>`<li>${esc(c.t)}</li>`).join('')}</ul>`;$('dBack').onclick=()=>{dS=null;renderDiag()};isolate=false;select(null);return}
+const C=S.c[dI];
+if(!dFound){el.innerHTML=`<button class="lnk" type="button" id="dBack">← 換一個症狀</button><div class="en" style="margin-top:6px">${esc(S.t)}</div><div class="prog">可能原因 ${dI+1} / ${n}</div><h2>${esc(C.t)}</h2><span class="chip" style="margin:6px 0 0">${esc(P[C.p].name)}</span>${PH[C.p]?photo(PH[C.p],'你車上的'+P[C.p].name):''}<h4>怎麼確認</h4><p>${esc(C.chk)}</p><div class="acts"><button class="btn pri" type="button" id="dYes">是這個問題</button><button class="btn" type="button" id="dNo">${dI<n-1?'沒問題，看下一個':'都不是'}</button></div>`;
+$('dYes').onclick=()=>{dFound=true;renderDiag()};$('dNo').onclick=()=>{dI++;renderDiag()}}
+else{el.innerHTML=`<button class="lnk" type="button" id="dBack">← 換一個症狀</button><div class="en" style="margin-top:6px">${esc(S.t)}</div><h2>${esc(C.t)}</h2><h4>怎麼修</h4><ol class="steps">${C.fix.map(f=>`<li>${esc(f)}</li>`).join('')}</ol><h4>需要的工具</h4><p>${esc(C.tools)}</p><div class="acts"><button class="btn pri" type="button" id="dFix">用修車模式一步步做</button><button class="btn" type="button" id="dNo">不是這個，繼續找</button></div>`;
+$('dFix').onclick=()=>openFix(C.t,S.t,C.fix,C.tools);$('dNo').onclick=()=>{dFound=false;dI++;renderDiag()}}
+$('dBack').onclick=()=>{dS=null;renderDiag()};
+if(mode==='inner')setMode('explode');isolate=true;select(C.p,false);{const pp=P[C.p];const c=new THREE.Box3().setFromObject(pp.g).getCenter(new THREE.Vector3()).sub(pp.g.position).add(targetOf(pp));const sd_=c.z<-.03?-1:1;flyTo(c.clone().add(new THREE.Vector3(.45,.32,sd_*.95)),c)}}
+
+/* ---------- 工具與扭力 ---------- */
+const TOOLS=[['基本必備（日常保養、補胎）',[
+['hex','內六角扳手組','2.5、3、4、5、6、8mm','龍頭、變把、卡鉗、變速器、座墊；8mm 鎖曲柄螺絲','LEBYCLE 攜帶式棘輪組（2–8mm 都有）'],
+['phil','十字起子','PH1／PH2','前後變速器的限位螺絲','棘輪組的 PH1 頭（限位螺絲頭比較大的話要 PH2）'],
+['t25','T25 星型扳手','T25','碟盤螺絲','棘輪組的 T25 頭'],
+['levers','挖胎棒','2–3 支','拆裝輪胎'],
+['pump','打氣筒（有氣壓錶）','美式、法式都能打','打氣、每週檢查胎壓','FOREVER 攜帶型打氣筒（有錶）'],
+['patch','補胎片組','','補內胎'],
+['tube','備用內胎','700x32C','爆胎時直接換'],
+['lube','鏈條油','','鏈條保養','MERIDA 鐵氟龍潤滑油'],
+['degrease','去油劑／清潔劑','','清鏈條上的油泥','WD-40（可以拿來清潔，清完一定要再上鏈條油）'],
+['rag','刷子、抹布、酒精','','清鏈條、擦碟盤'],
+['grease','黃油','','螺紋、座管、軸承','LEBYCLE 黃油（蘋果醬）']]],
+['進階（自己換零件時）',[
+['pedalw','踏板扳手','15mm','拆裝踏板（也可以用 6/8mm 內六角）','LEBYCLE 340mm 踏板扳手'],
+['socket','套筒組＋棘輪','3/8 吋，6–24mm','花鼓的 17mm 鎖緊螺母、側腳架螺母等','GREENER 22 件套筒組'],
+['adj','活動扳手','開口 30mm 以內','轉 BB 套筒、飛輪拆卸器，或夾 17mm 螺母','工具仁 10 吋活動扳手'],
+['chaintool','打鏈器','6–8 速可用','拆鏈條、截短新鏈條','截鏈器'],
+['qlp','快扣鉗','','打開、扣上鏈條快扣','LEBYCLE 快扣鉗'],
+['ql','8 速鏈條快扣','8 速，備 1–2 組','拆裝鏈條用（快扣是消耗品，拆過幾次就要換）'],
+['checker','鏈條尺','','量鏈條有沒有拉長'],
+['puller','曲柄拔取器','方孔用','拆曲柄；有附「頂帽」的款式，頂帽是給花鍵中軸用的，你的方孔中軸不要裝'],
+['bbtool','BB 套筒','方孔卡式 BB（20 齒）','拆裝中軸'],
+['whip','鏈條鞭＋卡式飛輪拆卸器','Shimano HG','拆裝飛輪'],
+['conew','花鼓扳手','13mm、15mm，再配 17mm 扳手','調整前後花鼓'],
+['cutter','線剪','','剪煞車線、變速線和線管','X-FREE 剪線鉗'],
+['caps','線尾套、管尾套','','剪完內線和線管後套在端口，防止散開'],
+['spokew','輻條扳手','卡口要對上輻條帽','小幅校正輪框','LEBYCLE 輻條扳手-04']]],
+['以後有預算再買',[
+['torque','扭力扳手','2–15 N·m（小）／20–60 N·m（大）','先用下面扭力表的「手感換算」就可以；之後想買，可以先買便宜的固定扭力起子（4／5／6 N·m 三段）']]],
+['交給車行就好（很少用到）',[
+['hanger','吊耳校正器','','校正撞彎的吊耳'],
+['hstool','打碗器、壓碗器','','更換碗組的碗'],
+['stand','校輪架','','大幅校正輪框'],
+['route','內走線工具','','你的變速線有一段走在下管裡面，換變速線或線管、內線卡住穿不過去時用得到','LEBYCLE 內走線工具']]]];
+const TQ=[['曲柄','曲柄固定螺絲','8mm','35–45',''],['踏板','踏板軸','15mm 或 6/8mm','35–40','左邊反牙'],['中軸','卡式 BB','BB 套筒','50–70','右邊反牙'],['飛輪','鎖環','卡式飛輪拆卸器','30–50',''],
+['碟盤','6 顆螺絲','T25','2–4','對角順序鎖'],['卡鉗','固定螺絲','5mm','6–8',''],['卡鉗','煞車線固定螺絲','5mm','6–8',''],['後變','固定在吊耳','5mm','8–10',''],['後變','變速線固定螺絲','5mm','5–7',''],
+['前變','束環','5mm','5–7',''],['前變','變速線固定螺絲','5mm','5–7',''],['變把','固定螺絲','5mm','6–8',''],['龍頭','夾豎管的側邊螺絲','4 或 5mm','5–6','以龍頭上印的為準'],['龍頭','前蓋螺絲','4mm','5–6','對角交替鎖'],
+['碗組','上蓋螺絲','5mm','—','只要消除間隙，不用大力'],['座管束','螺絲式','4 或 5mm','5–6','以印的為準'],['座墊','座墊夾螺絲','5 或 6mm','—','依座管頭印的數字'],['水壺架','固定螺絲','4mm','2–3',''],['側腳架','固定螺絲','5 或 6mm','—','不要過緊，會夾傷鋁架']];
+let HAVE={},NOTES={},LOG=[];
+const OWN=new Set(TOOLS.flatMap(([,ts])=>ts).filter(t=>t[4]).map(t=>t[0]));
+const has=id=>Object.prototype.hasOwnProperty.call(HAVE,id)?HAVE[id]:OWN.has(id);
+function renderTools(){$('toolsBox').innerHTML=TOOLS.map(([g,ts])=>`<div class="tgrp"><h3>${g}</h3><div class="tlist">${ts.map(([id,n,sz,u,own])=>`<label class="tool${has(id)?' have':''}"><input type="checkbox" data-t="${id}"${has(id)?' checked':''}><span><b>${n}</b> ${sz?`<span class="sz">${sz}</span>`:''}</span><span class="use">${u}${own?`<br><span class="own">你有：${own}</span>`:''}</span></label>`).join('')}</div></div>`).join('');
+const need=TOOLS.slice(0,2).flatMap(([,ts])=>ts).filter(([id])=>!has(id));
+$('shopList').textContent=need.length?need.map(([,n,sz])=>n+(sz?'（'+sz+'）':'')).join('、'):'基本和進階工具都有了。';$('copyShop').hidden=!need.length;try{renderProj()}catch(e){}}
+$('toolsBox').addEventListener('change',e=>{const c=e.target.closest('[data-t]');if(!c)return;saveHave(c.dataset.t,c.checked);c.closest('.tool').classList.toggle('have',c.checked);renderTools()});
+$('copyShop').onclick=()=>{const need=TOOLS.slice(0,2).flatMap(([,ts])=>ts).filter(([id])=>!has(id));const txt='腳踏車工具購物清單（Trinx Free 2.0）\n'+need.map(([,n,sz,u])=>'・'+n+(sz?'（'+sz+'）':'')+'：'+u).join('\n');
+try{navigator.clipboard.writeText(txt).then(()=>{$('copyMsg').textContent='已複製'},()=>{$('copyMsg').textContent='無法自動複製，請手動選取上面的文字'})}catch(e){$('copyMsg').textContent='無法自動複製，請手動選取上面的文字'}};
+$('tqTable').innerHTML='<thead><tr><th>部位</th><th>螺絲</th><th>工具</th><th style="text-align:right">扭力 N·m</th><th>注意</th></tr></thead><tbody>'+TQ.map(r=>`<tr><td data-l="部位">${r[0]}</td><td data-l="螺絲">${r[1]}</td><td class="tl" data-l="工具">${r[2]}</td><td class="nm" data-l="扭力 N·m">${r[3]}</td><td data-l="注意">${r[4]}</td></tr>`).join('')+'</tbody>';
+
+/* ---------- 換牙盤計畫 ---------- */
+const CRANK_TOOLS=[['hex','8mm 內六角'],['pedalw','15mm 踏板扳手'],['grease','黃油'],['puller','曲柄拔取器（方孔用）'],['checker','鏈條尺'],['bbtool','BB 套筒（要換中軸才需要）']];
+function renderProj(){$('projTools').innerHTML=CRANK_TOOLS.map(([id,n])=>`<span class="${has(id)?'':'no'}">${has(id)?'✓ ':'缺 '}${n}</span>`).join('')}
+const CRANK_STEPS=['把前面換到最小盤，再用手把鏈條從齒盤撥下來，掛在五通殼上（不用拆鏈條）。',
+'先拆兩邊踏板，等一下要裝到新曲柄上：用 15mm 踏板扳手，兩邊都往「車尾方向」轉是鬆（左邊是反牙）。',
+'撬開曲柄中心的防塵蓋，用 8mm 內六角逆時針鬆開兩邊的曲柄螺絲，連墊片一起拿出來。',
+'裝曲柄拔取器（方孔不用裝頂帽）：先把中間的頂桿退到最後面，再用手把外面有螺紋的那一段「完全」鎖進曲柄，鎖到底後用活動扳手輕輕帶緊。只鎖進一兩牙就硬頂，會把曲柄螺紋拉壞。',
+'用活動扳手或套筒轉中間的頂桿（順時針），頂到軸心後繼續轉，會越來越緊，然後「啵」一聲曲柄就鬆了。兩邊都這樣拆。',
+'趁曲柄拆下來，看 BB 本體上印的數字（例如「68-122.5」），把長度記到「我的零件」的中軸備註。順便用手轉軸心，確認順、不晃（你的幾個月前才換過，應該沒問題）。',
+'把方孔軸心擦乾淨，曲柄螺絲的牙紋塗一點黃油。',
+'裝右邊牙盤：方孔對準推上去，鎖上螺絲，用 8mm 鎖到 35–45 N·m。',
+'裝左曲柄：和右曲柄剛好反方向（相差 180 度），一樣鎖到 35–45 N·m。',
+'把鏈條掛回中間的盤，裝回踏板（牙紋塗黃油，35–40 N·m），蓋上防塵蓋。',
+'試換三片大盤：新牙盤同樣是 48T，前變位置通常不用動；掉鏈或換不上去，看「故障診斷 → 前面掉鏈」調 H、L 螺絲和線的鬆緊。',
+'騎 20–50 公里後，再用 8mm 把兩邊曲柄螺絲鎖一次：方孔曲柄剛裝上時會再吃進去一點。'];
+$('projFix').onclick=()=>openFix('換牙盤','換牙盤計畫',CRANK_STEPS,'8mm 內六角、15mm 踏板扳手、曲柄拔取器、黃油');
+$('projBB3d').onclick=()=>{setView('model');openInner('bb')};
+
+/* ---------- 我的零件 ---------- */
+const PARTS=[['車架','Trinx Free 2.0，鋁合金，銀灰色','y','已確認','車架號碼通常刻在五通下方，登記或報失時用得到。'],
+['外胎','CST Ciudad（前）、CST City Parkour（後），700x32C','y','已確認','買 700x32C；想騎得更舒服可以試 700x35C，但要先確認擋泥板和車架的空間。'],
+['內胎','700x32C 適用','g','氣嘴未確認','包裝上的尺寸範圍要包含 32C；氣嘴（美式或法式）要和輪框的孔一樣。'],
+['飛輪','Shimano CS-HG200-8，12–32T','y','已確認','買同款，或任何 8 速 HG 卡式飛輪（附鎖環）；最大片不要超過 34T，後變才吃得下。'],
+['塔基','Shimano HG 規格','y','已確認','8 速飛輪直接裝，不需要墊片。'],
+['鏈條','8 速鏈條','g','型號未確認','買 6/7/8 速用、HG 相容的鏈條，連 8 速快扣一起買。'],
+['後變','Shimano Altus RD-M310（7/8 速）','y','已確認','換一樣的 RD-M310；導輪磨損可以只換導輪（上 13T、下 15T）。'],
+['前變','三盤用、束環式、下拉線','n','型號未確認','型號印在前變背面；要量座管直徑選對束環尺寸。'],
+['變把','Shimano 煞變二合一，3×8 速','n','型號未確認','型號印在變把底下；左右是分開賣的，不要買錯邊。'],
+['牙盤','方孔三盤，大盤 48T，外側有護盤','g','中小盤推估 38/28T','曲柄長度印在曲柄內側（例如 170）；曲柄螺絲用 8mm 內六角，右邊防塵蓋要補。'],
+['中軸','方孔卡式 BB，幾個月前在車行換過','g','長度未確認','剛換過，正常不用再換。想知道長度：問當初的車行或看收據；或拆曲柄時看 BB 本體上印的數字（例如「68-122.5」，前面是五通寬度、後面是軸心長度），也可以用尺量軸心兩端的總長。'],
+['煞車','機械碟煞','y','已確認','來令片要買符合卡鉗型號的；拍卡鉗照片或帶舊的去車行比對。'],
+['碟盤','6 孔，約 160mm','g','推估','量直徑確認是 160 還是 180mm；螺絲是 T25。'],
+['踏板','金屬平踏','y','已確認','9/16 吋螺紋，一般平踏都通用。'],
+['座管','直徑未確認','n','未確認','直徑印在座管上（例如 27.2mm），買新的要一樣。'],
+['碗組','無牙式外露碗組，1-1/8 吋','g','推估','換軸承前先拆下來量尺寸，或帶舊的去車行比對。'],
+['煞車線、變速線','一般鋼絲內線＋線管','y','—','煞車線比變速線粗，不能混用；線管也分煞車用和變速用。']];
+$('partsTable').innerHTML='<thead><tr><th>部位</th><th>你車上的</th><th>狀態</th><th>買替換品要注意</th><th>我的備註</th></tr></thead><tbody>'+PARTS.map((r,i)=>`<tr><td data-l="部位">${r[0]}</td><td data-l="你車上的">${r[1]}</td><td data-l="狀態"><span class="st ${r[2]}">${r[3]}</span></td><td data-l="注意">${r[4]}</td><td data-l="我的備註"><input data-pn="p${i}" aria-label="${r[0]}的備註" placeholder="例如型號"></td></tr>`).join('')+'</tbody>';
+const BB_NOTE_KEY='p'+PARTS.findIndex(r=>r[0]==='中軸');
+function fillNotes(){for(const inp of $('partsTable').querySelectorAll('[data-pn]'))if(document.activeElement!==inp)inp.value=NOTES[inp.dataset.pn]||'';if($('bbCode')&&document.activeElement!==$('bbCode'))$('bbCode').value=NOTES[BB_NOTE_KEY]||''}
+const noteTimers={};
+$('partsTable').addEventListener('input',e=>{const i=e.target.closest('[data-pn]');if(!i)return;const k=i.dataset.pn;clearTimeout(noteTimers[k]);noteTimers[k]=setTimeout(()=>saveNote(k,i.value.trim()),700)});
+$('bbSave').onclick=()=>{const v=$('bbCode').value.trim();saveNote(BB_NOTE_KEY,v);fillNotes();$('bbMsg').textContent=v?'已存到中軸備註':'已清除中軸備註';setTimeout(()=>{$('bbMsg').textContent=''},2200)};
+
+/* ---------- 保養紀錄 ---------- */
+const DUE=[['lube','鏈條清潔上油',14,'或騎 200–300 公里、淋雨後'],['pressure','檢查胎壓',7,''],['pads','檢查來令片厚度',30,''],['chaincheck','量鏈條伸長',90,''],['bolts','全車螺絲檢查',90,'照扭力速查表'],['service','花鼓、碗組保養',365,'']];
+const ONCE=[['bbsvc','換中軸'],['chain','換鏈條'],['cassette','換飛輪'],['tube','補胎／換內胎'],['tire','換外胎'],['pad','換來令片'],['cable','換煞車線／變速線'],['other','其他']];
+const ITEMN=Object.fromEntries([...DUE.map(d=>[d[0],d[1]]),...ONCE]);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const pday=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const dayDiff=(a,b)=>Math.round((pday(b)-pday(a))/864e5);
+$('lItem').innerHTML='<optgroup label="定期保養">'+DUE.map(d=>`<option value="${d[0]}">${d[1]}</option>`).join('')+'</optgroup><optgroup label="換零件、維修">'+ONCE.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')+'</optgroup>';
+$('lDate').value=today();
+function renderLog(){const t=today();let overCount=0;
+$('dueBox').innerHTML=DUE.map(([id,n,days,tip])=>{const last=LOG.filter(e=>e.item===id).map(e=>e.date).sort().pop();
+let st,cls;if(!last){st='還沒有紀錄';cls='ok'}else{const left=days-dayDiff(last,t);if(left<0){st=`已經超過 ${-left} 天`;cls='over';overCount++}else if(left===0){st='今天該做了';cls='over';overCount++}else{st=`還有 ${left} 天`;cls='ok'}}
+return `<div class="dc"><b>${n}</b><span class="st ${cls}">${st}</span><span class="last">每 ${days>=365?'年':days>=30?Math.round(days/30)+' 個月':days===7?'週':days+' 天'}一次${tip?'，'+tip:''}${last?'・上次 '+esc(last):''}</span><button class="btn" type="button" data-q="${id}">今天做了</button></div>`}).join('');
+const L=[...LOG].sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.at||'').localeCompare(String(a.at||'')));
+const kmEntry=L.find(e=>String(e.km||'').trim()!=='');
+$('logSummary').innerHTML=`<span>共 <b>${LOG.length}</b> 筆紀錄</span><span>最近里程 <b>${kmEntry?esc(kmEntry.km)+' km':'尚未填寫'}</b></span><span>待保養／逾期 <b>${overCount}</b> 項</span>`;
+$('hist').innerHTML=L.length?L.map(e=>`<li><span class="d">${esc(e.date)}</span><span class="w">${esc(ITEMN[e.item]||'其他')}${e.km?'・'+esc(e.km)+' 公里':''}</span><button class="btn" type="button" data-del="${esc(e.id)}">刪除</button>${e.note?`<span class="n">${esc(e.note)}</span>`:''}</li>`).join(''):'<li class="empty" style="display:block;background:none;border:0">還沒有紀錄。上次換 CS-HG200-8 的日期記得的話，可以先補一筆。</li>'}
+$('dueBox').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b)addLog({date:today(),item:b.dataset.q,note:'',km:''})});
+$('hist').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;if(b.dataset.armed){delLog(b.dataset.del)}else{b.dataset.armed='1';b.textContent='確定刪除？';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='刪除'}},3000)}});
+$('logForm').addEventListener('submit',e=>{e.preventDefault();const date=$('lDate').value||today();addLog({date,item:$('lItem').value,km:$('lKm').value.trim(),note:$('lNote').value.trim()});$('lNote').value='';$('lKm').value='';$('logMsg').textContent='已儲存';setTimeout(()=>$('logMsg').textContent='',2000)});
+
+/* ---------- 儲存：Claude 帳號（雲端）優先，沒有就存瀏覽器 ---------- */
+const STORE={root:null};
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem('trinx-free2-'+k)||'null')}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem('trinx-free2-'+k,JSON.stringify(v))}catch(e){}};
+HAVE=lsGet('have')||{};NOTES=lsGet('notes')||{};LOG=lsGet('log')||[];
+function storeNote(t){$('storeNote').textContent=t;$('toolNote').textContent=''}
+storeNote('目前存在這個瀏覽器裡；換裝置看不到，清除瀏覽資料會消失。');
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function cloudFail(){STORE.root=null;storeNote('雲端儲存暫時無法使用，先存在這個瀏覽器裡。')}
+function addLog(e){e={...e,id:newId(),at:new Date().toISOString()};if(STORE.root){STORE.root.collection('log').doc(e.id).set(e).catch(err=>{if(err&&err.code==='quota_exceeded')storeNote('紀錄太多存不下了，請先刪掉一些舊的。');else cloudFail()})}else{LOG.push(e);lsSet('log',LOG);renderLog()}}
+function delLog(id){if(STORE.root){STORE.root.collection('log').doc(id).delete().catch(cloudFail)}else{LOG=LOG.filter(e=>e.id!==id);lsSet('log',LOG);renderLog()}}
+function saveHave(id,v){HAVE[id]=v;if(STORE.root)STORE.root.collection('tools').doc(id).set({have:v}).catch(cloudFail);else lsSet('have',HAVE)}
+function saveNote(k,v){NOTES[k]=v;if(STORE.root)STORE.root.collection('parts').doc(k).set({note:v}).catch(cloudFail);else lsSet('notes',NOTES)}
+(async()=>{try{const c=window.claude;if(!c||typeof c.use!=='function')return;const [db,user]=await Promise.all([c.use('db'),c.use('user')]);if(!db||!user)return;const uid=await user.id();if(!uid)return;
+const root=db.doc('data/users/'+uid+'/bike');STORE.root=root;storeNote('正在讀取你的紀錄…');
+const tm=setTimeout(()=>storeNote('雲端紀錄還連不上，下面可能不是最新的。'),10000);
+const okNote=()=>{clearTimeout(tm);storeNote('紀錄存在你的 Claude 帳號裡，只有你看得到；換手機或電腦打開這頁也看得到。')};
+root.collection('log').onSnapshot(s=>{if(s.metadata.fromCache&&s.empty)return;LOG=s.docs.map(d=>({...d.data(),id:d.id}));renderLog();if(!s.metadata.fromCache)okNote()},()=>{clearTimeout(tm);cloudFail()});
+root.collection('tools').onSnapshot(s=>{if(s.metadata.fromCache&&s.empty)return;HAVE={};s.docs.forEach(d=>{HAVE[d.id]=!!(d.data()||{}).have});renderTools()},()=>{});
+root.collection('parts').onSnapshot(s=>{if(s.metadata.fromCache&&s.empty)return;s.docs.forEach(d=>{NOTES[d.id]=String((d.data()||{}).note||'')});fillNotes()},()=>{});
+}catch(e){}})();
+
+/* ---------- 資料備份與還原 ---------- */
+$('btnExport').onclick=()=>{
+  const payload={version:1,app:'trinx-free2-3d',exportedAt:new Date().toISOString(),log:LOG,have:HAVE,notes:NOTES,color:frameColor,theme:themeMode};
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=`trinx-free2-backup-${today()}.json`;a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  $('backupMsg').textContent=`已匯出備份（${LOG.length} 筆紀錄）。`;
+};
+$('btnImport').onclick=()=>$('importFile').click();
+$('importFile').onchange=async e=>{
+  const file=e.target.files&&e.target.files[0];
+  e.target.value='';
+  if(!file)return;
+  try{
+    const raw=JSON.parse(await file.text());
+    if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('格式不正確');
+    const cleanLog=Array.isArray(raw.log)?raw.log.filter(x=>x&&typeof x==='object'&&x.date&&x.item).map(x=>({
+      id:String(x.id||newId()).slice(0,32),
+      date:String(x.date).slice(0,16),
+      item:String(x.item).slice(0,32),
+      km:String(x.km||'').slice(0,16),
+      note:String(x.note||'').slice(0,200),
+      at:String(x.at||new Date().toISOString()).slice(0,40)
+    })):[];
+    const cleanHave={};
+    if(raw.have&&typeof raw.have==='object'&&!Array.isArray(raw.have)){
+      for(const [k,v] of Object.entries(raw.have))cleanHave[String(k).slice(0,32)]=!!v;
+    }
+    const cleanNotes={};
+    if(raw.notes&&typeof raw.notes==='object'&&!Array.isArray(raw.notes)){
+      for(const [k,v] of Object.entries(raw.notes))cleanNotes[String(k).slice(0,32)]=String(v||'').slice(0,300);
+    }
+    LOG=cleanLog;HAVE=cleanHave;NOTES=cleanNotes;
+    lsSet('log',LOG);lsSet('have',HAVE);lsSet('notes',NOTES);
+    if(typeof raw.color==='number'&&COLORS.some(x=>x[1]===raw.color)){
+      frameColor=raw.color;for(const m of paints)m.color.setHex(frameColor);markSw();
+      try{localStorage.setItem('trinx-free2-color',frameColor)}catch(err){}
+    }
+    if(raw.theme==='auto'||raw.theme==='light'||raw.theme==='dark')applyThemeMode(raw.theme);
+    renderLog();renderTools();fillNotes();renderProj();
+    $('backupMsg').textContent=`已還原 ${LOG.length} 筆保養紀錄與設定。`;
+  }catch(err){
+    $('backupMsg').textContent='匯入失敗：請確認選擇的是本頁匯出的 JSON 備份檔。';
+  }
+};
+
+/* ---------- 齒比計算 ---------- */
+function renderGears(){
+  const crankSet=$('gCrank').value.split(',').map(Number); // [big, mid, small]
+  const frontLowToHigh=[...crankSet].reverse(); // [1盤小, 2盤中, 3盤大]
+  const circMm=+$('gTire').value||2155;
+  const rpm=+$('gRpm').value||80;
+  $('gRpmVal').textContent=rpm;
+  const head='<thead><tr><th class="rowh">前盤 \\ 後飛輪</th>'+R_TEETH.map((t,i)=>`<th>${i+1} 速<br>${t}T</th>`).join('')+'</tr></thead>';
+  const rows=frontLowToHigh.map((ft,fi)=>{
+    const label=`前 ${fi+1} 盤（${ft}T）`;
+    const cells=R_TEETH.map((rt,ri)=>{
+      const ratio=ft/rt,kmh=ratio*(circMm/1000)*rpm*60/1000;
+      const cross=(fi===0&&ri>=6)||(fi===2&&ri<=1);
+      const sweet=!cross&&kmh>=18&&kmh<=28;
+      const cls=cross?'cross':sweet?'sweet':'';
+      return `<td><button type="button" class="gcell ${cls}" data-gf="${fi}" data-gr="${ri}" title="點此在 3D 傳動模擬中觀看 ${fi+1}×${ri+1}"><b>${ratio.toFixed(2)}</b><span>${kmh.toFixed(1)} km/h</span></button></td>`;
+    }).join('');
+    return `<tr><th class="rowh">${label}</th>${cells}</tr>`;
+  }).join('');
+  $('gearMatrix').innerHTML=head+'<tbody>'+rows+'</tbody>';
+  const needCap=(Math.max(...crankSet)-Math.min(...crankSet))+(Math.max(...R_TEETH)-Math.min(...R_TEETH));
+  const maxCog=Math.max(...R_TEETH);
+  const capOk=needCap<=43,cogOk=maxCog<=34;
+  $('gearCompat').innerHTML=
+    `<div class="cbox"><b>Shimano Altus RD-M310 總容量試算</b><div>目前組合需要容量：<b>${needCap}T</b>／RD-M310 上限 <b>43T</b></div><div class="${capOk?'ok':'warn'}">${capOk?'✓ 總容量相容':'⚠ 超過 RD-M310 總容量'}</div></div>`+
+    `<div class="cbox"><b>最大飛輪齒數相容</b><div>目前最大飛輪：<b>${maxCog}T</b>／RD-M310 支援上限 <b>34T</b></div><div class="${cogOk?'ok':'warn'}">${cogOk?'✓ 最大飛輪相容':'⚠ 超過後變最大飛輪'}</div></div>`+
+    `<div class="cbox"><b>最輕與最重齒比</b><div>最輕爬坡：<b>${(frontLowToHigh[0]/R_TEETH[0]).toFixed(2)}</b>・最重高速：<b>${(frontLowToHigh[2]/R_TEETH[7]).toFixed(2)}</b>（齒比範圍 ${(frontLowToHigh[2]/R_TEETH[7]/(frontLowToHigh[0]/R_TEETH[0])).toFixed(1)}×）</div></div>`;
+}
+$('gCrank').onchange=renderGears;$('gTire').onchange=renderGears;$('gRpm').oninput=renderGears;
+$('gearMatrix').addEventListener('click',e=>{
+  const b=e.target.closest('[data-gf]');if(!b)return;
+  setView('model');setMode('ride');setRideGear(+b.dataset.gf,+b.dataset.gr);flyTo(RIDE_POS,RIDE_T);window.scrollTo(0,0);
+});
+
+/* ---------- 分頁 ---------- */
+const VIEWS=['model','diag','gears','tools','log','parts'],HASHV={'':'model',diagnose:'diag',gears:'gears',tools:'tools',log:'log',parts:'parts'},VHASH={model:'',diag:'diagnose',gears:'gears',tools:'tools',log:'log',parts:'parts'};
+let view='model';
+function setView(v){if(!VIEWS.includes(v))v='model';const prev=view;view=v;
+$('vModel').hidden=!(v==='model'||v==='diag');$('vGears').hidden=v!=='gears';$('vTools').hidden=v!=='tools';$('vLog').hidden=v!=='log';$('vParts').hidden=v!=='parts';
+$('info').hidden=v==='diag';$('list').hidden=v==='diag';$('diag').hidden=v!=='diag';
+for(const b of $('tabs').querySelectorAll('[data-v]'))b.setAttribute('aria-current',b.dataset.v===v?'page':'false');
+if(!(v==='model'||v==='diag'))$('back3d').hidden=true;
+if(v==='diag')renderDiag();else if(prev==='diag'){isolate=false;select(null)}
+if(v==='gears')renderGears();
+if(v==='model'||v==='diag')requestAnimationFrame(resize);
+const h=VHASH[v];if((location.hash.slice(1)||'')!==h){try{history.replaceState(null,'',h?'#'+h:location.pathname+location.search)}catch(e){location.hash=h}}}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){setView(b.dataset.v);window.scrollTo(0,0)}});
+window.addEventListener('hashchange',()=>setView(HASHV[location.hash.slice(1)]||'model'));
+renderTools();renderLog();fillNotes();renderProj();renderGears();
+
+/* ---------- 手機：全螢幕 3D、看說明、回到 3D ---------- */
+function setFull(on){stage.classList.toggle('full',on);$('fullBtn').textContent=on?'結束全螢幕':'全螢幕';document.body.style.overflow=on?'hidden':'';requestAnimationFrame(resize)}
+$('fullBtn').onclick=()=>setFull(!stage.classList.contains('full'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&stage.classList.contains('full')&&!FX)setFull(false)});
+$('toInfo').onclick=()=>{if(stage.classList.contains('full'))setFull(false);(view==='diag'?$('diag'):$('info')).scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'})};
+const io3=new IntersectionObserver(es=>{for(const e of es)$('back3d').hidden=e.isIntersecting||!(view==='model'||view==='diag')},{threshold:.05});io3.observe(stage);
+$('back3d').onclick=()=>stage.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});
+
+resize();renderInfo();setStep(0);setView(HASHV[location.hash.slice(1)]||'model');
+if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('./sw.js').catch(()=>{})}
+$('load').remove();window.__ok=true;loop();
+}
+</script>
+</body>
+</html>

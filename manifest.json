@@ -1,0 +1,19 @@
+{
+  "name": "Trinx Free 2.0 立體拆解圖",
+  "short_name": "Free 2.0 修車",
+  "description": "Trinx Free 2.0（700C 平把城市車）互動 3D 拆解模型、傳動模擬、齒比計算、故障診斷與保養紀錄。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121416",
+  "theme_color": "#ff4f00",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
