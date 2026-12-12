@@ -20,7 +20,8 @@
 :root{color-scheme:light dark;--bg:light-dark(#f3f3f1,#121416);--panel:light-dark(#ffffff,#1b1e21);--ink:light-dark(#17191c,#eceef0);--mute:light-dark(#5d6268,#9aa1a8);--line:light-dark(#dcdde0,#2c3035);--acc:#ff4f00;--accsoft:light-dark(#fff0e8,#3a1f12)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+html,body{max-width:100%;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -32,7 +33,8 @@ header{padding:18px max(3vw,16px) 10px;display:flex;flex-wrap:wrap;align-items:c
 header .tbtn{margin-left:auto}
 h1{margin:0;font-size:clamp(24px,3.2vw,34px);line-height:1.1;font-weight:700;text-wrap:balance}
 .sub{color:var(--mute);font-size:14px}
-.wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:0 max(3vw,16px) 24px;max-width:1600px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:0 max(3vw,16px) 24px;max-width:1600px;width:100%}
+.wrap,.left,aside,.card,.ctrl,.tabs,header{max-width:100%}
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
 </style>
 <header>
@@ -41,7 +43,7 @@ h1{margin:0;font-size:clamp(24px,3.2vw,34px);line-height:1.1;font-weight:700;tex
   <button class="tbtn" id="themeBtn" type="button" aria-label="切換主題">系統主題</button>
 </header>
 <style>
-.tabs{display:flex;gap:6px;padding:0 max(3vw,16px) 12px;overflow-x:auto;scrollbar-width:none}
+.tabs{display:flex;gap:6px;padding:0 max(3vw,16px) 12px;overflow-x:auto;scrollbar-width:none;width:100%;max-width:100%}
 .tabs button{flex:none;min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:15px;white-space:nowrap}
 .tabs button[aria-current=page]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 </style>
@@ -70,13 +72,14 @@ h1{margin:0;font-size:clamp(24px,3.2vw,34px);line-height:1.1;font-weight:700;tex
 .badge b{color:var(--acc)}
 .tools{position:absolute;right:10px;top:10px;display:flex;gap:6px}
 .tbtn{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:14px}
-.ctrl{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:12px}
-.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.ctrl{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.seg{display:inline-flex;flex-wrap:wrap;max-width:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{border:0;background:none;min-height:44px;padding:0 16px;font-size:15px;flex:1 1 auto;white-space:nowrap}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
 .row label{font-size:14px;color:var(--mute);white-space:nowrap}
 input[type=range]{flex:1 1 200px;accent-color:var(--acc);height:44px}
+@media(max-width:600px){.seg{width:100%}.seg button{padding:0 10px;font-size:13.5px;min-height:40px}.tabs button{padding:0 12px;font-size:14px}.row label{white-space:normal}input[type=range]{flex:1 1 140px}.pin{font-size:11px;min-height:24px;padding:1px 7px 1px 5px}.tdir{max-width:100%;overflow-wrap:anywhere}}
 .btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:none;font-size:15px}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:500}
 .stepbox{border-left:3px solid var(--acc);padding:2px 0 2px 12px}
@@ -108,7 +111,7 @@ input[type=range]{flex:1 1 200px;accent-color:var(--acc);height:44px}
 </style>
 <div class="stage" id="stage">
   <div class="load" id="load">正在載入 3D 模型…</div>
-  <div class="pins" id="pins" hidden></div>
+  <div class="pins" id="pins" hidden><svg id="pinLines" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg></div>
   <div class="badge" id="badge">已選：<b id="badgeName"></b><button class="toInfo" type="button" id="toInfo">看說明 ↓</button></div>
   <div class="tools">
     <button class="tbtn" id="fullBtn" type="button">全螢幕</button>
@@ -889,22 +892,22 @@ function setRideGear(fi,ri){
   chainDirty=true;updateRideUI();
 }
 const TUNE_PINS=[
-  {id:'rd-h',label:'後變 H 螺絲',short:'後變 H',part:'rd',pos:V(RA.x-.025,RA.y-.024,.099),cam:V(RA.x-.24,RA.y+.08,.42),tgt:V(RA.x-.03,RA.y-.04,.09),tool:'十字起子 PH1/PH2',
+  {id:'rd-h',label:'後變 H 螺絲',short:'後變 H',part:'rd',pos:V(RA.x-.018,RA.y-.012,.102),cam:V(RA.x-.24,RA.y+.08,.42),tgt:V(RA.x-.03,RA.y-.04,.09),tool:'十字起子 PH1/PH2',
    dir:'↻ 順時針＝往內收（防向外掉鏈）｜↺ 逆時針＝往外放（讓鏈條下到 8 速 12T）',
    steps:['先把後變打到最重檔（8 速 12T 小飛輪），前變在中盤。','從正後方看，上導輪應該對齊 12T 小飛輪中心或略偏外一點點。','下不去 12T 就將 H 螺絲逆時針轉半圈；會往外掉出小飛輪就順時針轉半圈。']},
-  {id:'rd-l',label:'後變 L 螺絲',short:'後變 L',part:'rd',pos:V(RA.x-.033,RA.y-.028,.099),cam:V(RA.x-.24,RA.y+.08,.42),tgt:V(RA.x-.03,RA.y-.04,.09),tool:'十字起子 PH1/PH2',
+  {id:'rd-l',label:'後變 L 螺絲',short:'後變 L',part:'rd',pos:V(RA.x-.040,RA.y-.036,.102),cam:V(RA.x-.24,RA.y+.08,.42),tgt:V(RA.x-.03,RA.y-.04,.09),tool:'十字起子 PH1/PH2',
    dir:'↻ 順時針＝往外推（防掉進輻條！）｜↺ 逆時針＝往內放（讓鏈條上到 1 速 32T）',
    steps:['把後變打到最輕檔（1 速 32T 最大飛輪），用手輕推後變看還會不會往輻條移動。','從正後方看，上導輪應正對 32T 飛輪中心，不能再往內跑。','上不去 32T 就將 L 螺絲逆時針鬆 1/4 圈；快掉進輻條務必順時針鎖緊！']},
-  {id:'rd-barrel',label:'後變張力微調鈕',short:'後變微調鈕',part:'rd',pos:V(RA.x-.068,RA.y-.030,.100),cam:V(RA.x-.28,RA.y+.06,.38),tgt:V(RA.x-.05,RA.y-.03,.09),tool:'免工具（直接用手轉）',
+  {id:'rd-barrel',label:'後變張力微調鈕',short:'後變微調鈕',part:'rd',pos:V(RA.x-.075,RA.y-.030,.102),cam:V(RA.x-.28,RA.y+.06,.38),tgt:V(RA.x-.05,RA.y-.03,.09),tool:'免工具（直接用手轉）',
    dir:'↺ 逆時針轉出半圈＝拉緊線（幫助上大飛輪）｜↻ 順時針轉進半圈＝放鬆線（幫助下小飛輪）',
    steps:['把車架起來一邊踩踏、一邊從最重檔一格格往輕檔換。','如果按了變把卻猶豫上不去大飛輪，把微調鈕逆時針轉半圈（拉緊變速線）。','如果上得去但下小飛輪會卡住或有跳齒聲，順時針轉半圈（放鬆變速線）。']},
   {id:'fd-hl',label:'前變 H / L 螺絲',short:'前變 H/L',part:'fd',pos:V(BB.x+.115*Math.cos(118*DEG),BB.y+.115*Math.sin(118*DEG)+.032,.072),cam:V(BB.x+.22,BB.y+.34,.48),tgt:V(BB.x-.04,BB.y+.14,.06),tool:'十字起子 PH1/PH2',
    dir:'L 控小盤（1 盤）防內掉；H 控大盤（3 盤）防外掉，導板留 1–2mm 間隙',
    steps:['前 1 盤（28T）配後 1 速（32T）：調 L 螺絲，讓內側導板離鏈條約 1–2mm 不摩擦。','前 3 盤（48T）配後 8 速（12T）：調 H 螺絲，讓外側導板離鏈條約 1–2mm。','導板若上下歪斜，要先確定外導板跟大盤齒尖距離約 1–3mm 且平行。']},
-  {id:'rc-mount',label:'後卡鉗對中螺絲',short:'後卡鉗對中',part:'rearCaliper',pos:V(RA.x+.07*Math.cos(60*DEG),RA.y+.07*Math.sin(60*DEG),-.058),cam:V(RA.x+.24,RA.y+.24,-.44),tgt:V(RA.x+.04,RA.y+.07,-.05),tool:'5mm 內六角',
+  {id:'rc-mount',label:'後卡鉗對中螺絲',short:'後卡鉗對中',part:'rearCaliper',pos:V(RA.x+.085*Math.cos(74*DEG),RA.y+.085*Math.sin(74*DEG),-.068),cam:V(RA.x+.24,RA.y+.24,-.44),tgt:V(RA.x+.04,RA.y+.07,-.05),tool:'5mm 內六角',
    dir:'↺ 各轉鬆半圈 → 拉緊後煞車不放 → ↻ 交替鎖緊（6–8 N·m）',
    steps:['用 5mm 內六角把卡鉗上下兩顆固定螺絲各轉鬆半圈（讓卡鉗能左右微移）。','右手大力拉緊後煞車拉桿不放，讓卡鉗自動夾著碟盤對中。','拉桿不放的情況下，分次交替鎖緊兩顆螺絲（6–8 N·m），放開拉桿轉輪確認沒刷刷聲。']},
-  {id:'rc-pad',label:'後卡鉗內側來令片微調',short:'內側來令片',part:'rearCaliper',pos:V(RA.x+.07*Math.cos(60*DEG),RA.y+.07*Math.sin(60*DEG),-.032),cam:V(RA.x-.28,RA.y+.18,-.36),tgt:V(RA.x+.03,RA.y+.06,-.04),tool:'5mm 內六角（從輻條間隙伸入）',
+  {id:'rc-pad',label:'後卡鉗內側來令片微調',short:'內側來令片',part:'rearCaliper',pos:V(RA.x+.056*Math.cos(44*DEG),RA.y+.056*Math.sin(44*DEG),-.028),cam:V(RA.x-.28,RA.y+.18,-.36),tgt:V(RA.x+.03,RA.y+.06,-.04),tool:'5mm 內六角（從輻條間隙伸入）',
    dir:'↻ 順時針＝來令片靠近碟盤（行程變短）｜↺ 逆時針＝退開（消內側蹭碟）',
    steps:['機械碟煞通常只有外側會動，內側靠這顆旋鈕手動往前推。','用手電筒從上往下看卡鉗縫隙：內側來令片摩到碟盤就逆時針退 1–2 格。','如果煞車拉到底還夾不住、碟盤卻被推歪，代表內側退太遠，順時針鎖進 1–2 格。']},
   {id:'fc-mount',label:'前卡鉗對中螺絲',short:'前卡鉗對中',part:'frontCaliper',pos:V(FA.x+.07*Math.cos(150*DEG),FA.y+.07*Math.sin(150*DEG),-.058),cam:V(FA.x-.28,FA.y+.18,-.42),tgt:V(FA.x-.06,FA.y+.04,-.05),tool:'5mm 內六角',
@@ -940,12 +943,17 @@ const XRAY_INFO={
    tip:'檢修重點：五通底部的塑膠過線座最容易卡泥沙，洗車時記得刷乾淨並點一點潤滑油，前變按起來會輕很多。'}
 };
 
-const pinEls={};
+const pinEls={},pinLineEls={},pinDotEls={};
+const svgNS='http://www.w3.org/2000/svg';
 for(const p of TUNE_PINS){
   const b=document.createElement('button');b.type='button';b.className='pin';b.textContent=p.short;b.dataset.pin=p.id;
   b.setAttribute('aria-pressed','false');
   b.onclick=()=>selectPin(p.id);
   $('pins').appendChild(b);pinEls[p.id]=b;
+  const ln=document.createElementNS(svgNS,'line');ln.setAttribute('stroke','rgba(255,255,255,.85)');ln.setAttribute('stroke-width','1.5');
+  const dt=document.createElementNS(svgNS,'circle');dt.setAttribute('r','3.2');dt.setAttribute('fill','#ff4f00');dt.setAttribute('stroke','#fff');dt.setAttribute('stroke-width','1.2');
+  $('pinLines').appendChild(ln);$('pinLines').appendChild(dt);
+  pinLineEls[p.id]=ln;pinDotEls[p.id]=dt;
 }
 function selectPin(id,skipWizReset=false){
   activePin=id;if(!skipWizReset)activeWiz=null;
@@ -992,15 +1000,44 @@ function updatePins(){
   const show=mode==='tune'&&tuneTab==='wizard'&&!$('vModel').hidden;
   $('pins').hidden=!show;
   if(!show)return;
-  const w=stage.clientWidth,h=stage.clientHeight;
+  const w=stage.clientWidth,h=stage.clientHeight,minY=w<600?32:34,minX=w<600?84:96;
+  const visList=[];
   for(const p of TUNE_PINS){
-    const el=pinEls[p.id];
+    const el=pinEls[p.id],ln=pinLineEls[p.id],dt=pinDotEls[p.id];
     pinProj.copy(p.pos).add(P[p.part].cur).project(camera);
     const vis=pinProj.z>-1&&pinProj.z<1&&Math.abs(pinProj.x)<=1.04&&Math.abs(pinProj.y)<=1.04;
-    el.hidden=!vis;
+    el.hidden=!vis;ln.style.display=vis?'':'none';dt.style.display=vis?'':'none';
     if(vis){
-      el.style.left=((pinProj.x*.5+.5)*w)+'px';
-      el.style.top=((-pinProj.y*.5+.5)*h)+'px';
+      const ax=(pinProj.x*.5+.5)*w,ay=(-pinProj.y*.5+.5)*h;
+      visList.push({p,el,ln,dt,ax,ay,sx:Math.max(46,Math.min(w-46,ax)),sy:Math.max(20,Math.min(h-20,ay))});
+    }
+  }
+  visList.sort((a,b)=>a.sy-b.sy||a.sx-b.sx);
+  for(let pass=0;pass<4;pass++){
+    for(let i=0;i<visList.length;i++){
+      for(let j=i+1;j<visList.length;j++){
+        const a=visList[i],b=visList[j];
+        const dx=b.sx-a.sx,dy=b.sy-a.sy;
+        if(Math.abs(dx)<minX&&Math.abs(dy)<minY){
+          const push=(minY-Math.abs(dy))*.54;
+          if(dy>=0){a.sy-=push;b.sy+=push}else{a.sy+=push;b.sy-=push}
+          const xPush=dx===0?(i%2?10:-10):(dx>0?6:-6);
+          a.sx=Math.max(46,Math.min(w-46,a.sx-xPush));
+          b.sx=Math.max(46,Math.min(w-46,b.sx+xPush));
+          a.sy=Math.max(20,Math.min(h-20,a.sy));
+          b.sy=Math.max(20,Math.min(h-20,b.sy));
+        }
+      }
+    }
+  }
+  for(const it of visList){
+    it.el.style.left=it.sx+'px';it.el.style.top=it.sy+'px';
+    it.dt.setAttribute('cx',it.ax.toFixed(1));it.dt.setAttribute('cy',it.ay.toFixed(1));
+    const moved=Math.hypot(it.sx-it.ax,it.sy-it.ay)>6;
+    it.ln.style.display=moved?'':'none';
+    if(moved){
+      it.ln.setAttribute('x1',it.ax.toFixed(1));it.ln.setAttribute('y1',it.ay.toFixed(1));
+      it.ln.setAttribute('x2',it.sx.toFixed(1));it.ln.setAttribute('y2',it.sy.toFixed(1));
     }
   }
 }
@@ -1013,7 +1050,7 @@ if(was==='ride'&&m!=='ride')resetRideTransforms();
 if(was==='tune'&&m!=='tune'){activePin=null;activeWiz=null;$('pins').hidden=true;paintHL()}
 if(m==='step')setStep(step);
 if(m==='ride'){lastLoopT=performance.now();chainDirty=true;updateRideUI();if(was!=='ride')flyTo(RIDE_POS,RIDE_T)}
-if(m==='tune'){select(null);if(!activePin)activePin='rd-barrel';paintHL();renderTune();if(was!=='tune'){if(tuneTab==='xray')flyTo(XRAY_POS,XRAY_T);else{const p=TUNE_PINS.find(x=>x.id===activePin);if(p)flyTo(p.cam,p.tgt)}}}
+if(m==='tune'){select(null);if(was!=='tune'){tuneTab='wizard';for(const b of $('tuneSub').children)b.setAttribute('aria-pressed',b.dataset.ts==='wizard');$('tuneWizardBox').hidden=false;$('tuneXrayBox').hidden=true}if(!activePin)activePin='rd-barrel';paintHL();renderTune();if(was!=='tune'){const p=TUNE_PINS.find(x=>x.id===activePin);if(p)flyTo(p.cam,p.tgt)}}
 if(m==='inner'&&was!=='inner'){select(null);showAsm(curAsm)}
 if(m!=='inner'&&was==='inner'){dSel=null;renderMainList();renderInfo();$('badge').style.display='none'}}
 function setStep(n){step=Math.max(0,Math.min(STEPS.length-1,n));$('st').value=step;$('stT').textContent=STEPS[step].t;$('stD').textContent=STEPS[step].d;
@@ -1033,7 +1070,7 @@ $('ex').oninput=e=>{ex=e.target.value/100};
 $('btnExp').onclick=()=>{ex=1;$('ex').value=100;flyTo(EX_POS,EX_T)};$('btnAsm').onclick=()=>{ex=0;$('ex').value=0;flyTo(HOME_POS,HOME_T)};
 $('st').oninput=e=>setStep(+e.target.value);$('prev').onclick=()=>setStep(step-1);$('next').onclick=()=>setStep(step+1);
 document.addEventListener('keydown',e=>{if(mode!=='step'||e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')setStep(step+1);if(e.key==='ArrowLeft')setStep(step-1)});
-$('resetView').onclick=()=>{if(mode==='inner'){dGoal=dEx>.4?farOf(ASM[curAsm]):nearOf(ASM[curAsm]);return}if(mode==='ride'){flyTo(RIDE_POS,RIDE_T);return}if(mode==='tune'){if(tuneTab==='xray'){flyTo(XRAY_POS,XRAY_T)}else{const p=TUNE_PINS.find(x=>x.id===activePin);if(p)flyTo(p.cam,p.tgt);else flyTo(HOME_POS,HOME_T)}return}const far=mode==='explode'?ex>.4:step>0;flyTo(far?EX_POS:HOME_POS,far?EX_T:HOME_T)};
+$('resetView').onclick=()=>{if(mode==='inner'){dGoal=dEx>.4?farOf(ASM[curAsm]):nearOf(ASM[curAsm]);return}if(mode==='ride'){flyTo(RIDE_POS,RIDE_T);return}if(mode==='tune'){flyTo(tuneTab==='xray'?XRAY_POS:HOME_POS,tuneTab==='xray'?XRAY_T:HOME_T);return}const far=mode==='explode'?ex>.4:step>0;flyTo(far?EX_POS:HOME_POS,far?EX_T:HOME_T)};
 
 /* 車架顏色 */
 $('sw').innerHTML=COLORS.map(([n,c])=>`<button type="button" title="${n}" aria-label="${n}" data-c="${c}" style="background:#${c.toString(16).padStart(6,'0')}"></button>`).join('');
